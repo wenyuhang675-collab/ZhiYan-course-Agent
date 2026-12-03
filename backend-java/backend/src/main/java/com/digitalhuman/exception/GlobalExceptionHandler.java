@@ -48,6 +48,37 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatus()).body(body);
     }
 
+    /**
+     * 未认证 -> 401。
+     *
+     * <p>Spring Security 默认对未登录访问受保护资源返回 **403**，
+     * 但 403 的语义是「已登录但无权限」，前端会误以为是权限不足而不是没登录。
+     * 这里区分开：
+     * <ul>
+     *   <li>401 —— 没登录/ token 失效，前端应跳登录页</li>
+     *   <li>403 —— 已登录但角色不够，前端应提示无权限</li>
+     * </ul>
+     */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("code", 403);
+        body.put("message", "没有权限执行该操作（当前角色权限不足）");
+        body.put("timestamp", OffsetDateTime.now().toString());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<Map<String, Object>> handleAuthentication(
+            org.springframework.security.core.AuthenticationException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("code", 401);
+        body.put("message", "未登录或登录已过期，请重新登录");
+        body.put("timestamp", OffsetDateTime.now().toString());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
         Map<String, Object> body = new HashMap<>();

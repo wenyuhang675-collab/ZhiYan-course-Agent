@@ -119,7 +119,16 @@ export const nodeApi = {
 
 export const authApi = {
   login: (email: string, password: string) =>
-    http.post<{ token: string }>("/api/auth/login", { email, password }),
+    http.post<AuthResult>("/api/auth/login", { email, password }),
   register: (email: string, password: string, nickname?: string) =>
-    http.post<{ token: string }>("/api/auth/register", { email, password, nickname }),
+    http.post<AuthResult>("/api/auth/register", { email, password, nickname }),
 };
+
+/** 登录/注册返回。注意后端 SNAKE_CASE，字段是 user_id 不是 userId。 */
+export interface AuthResult {
+  token: string;
+  user_id: string;
+  email: string;
+  nickname: string | null;
+  role: string;
+}

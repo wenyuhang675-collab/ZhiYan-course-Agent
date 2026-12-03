@@ -35,39 +35,49 @@ public class AuthService {
         this.userDetailsService = userDetailsService;
     }
 
+    /**
+     * 注册新用户。
+     *
+     * <p>默认角色 EDITOR（最小后台权限），需要更高权限由管理员在后台调整。
+     * 这样即使公开注册，也无法直接获得审核或管理能力。
+     */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new IllegalArgumentException("该邮箱已注册：" + request.getEmail());
+        }
+
         UserEntity user = new UserEntity();
         user.setEmail(request.getEmail());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setNickname(request.getNickname());
+        user.setRole(UserEntity.ROLE_EDITOR);      // 最小权限
         user.setCreatedAt(OffsetDateTime.now());
         userRepository.save(user);
 
-        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
-        String token = jwtService.generateToken(userDetails, user.getId().toString());
-        return AuthResponse.builder()
-                .token(token)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .nickname(user.getNickname())
-                .build();
+        return buildResponse(user);
     }
 
     public AuthResponse login(AuthRequest request) {
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
         );
-        UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
         UserEntity user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在或密码错误"));
-        String token = jwtService.generateToken(userDetails, user.getId().toString());
+        return buildResponse(user);
+    }
+
+    /** 统一构造响应：token 里带 uid 与 role（role 仅供前端显示菜单）。 */
+    private AuthResponse buildResponse(UserEntity user) {
+        UserDetails userDetails = userDetailsService.loadUserByUsername(user.getEmail());
+        String token = jwtService.generateToken(
+                userDetails, user.getId().toString(), user.getRole());
         return AuthResponse.builder()
                 .token(token)
                 .userId(user.getId())
                 .email(user.getEmail())
                 .nickname(user.getNickname())
+                .role(user.getRole())
                 .build();
     }
 }
-

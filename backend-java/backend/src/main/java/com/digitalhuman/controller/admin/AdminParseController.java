@@ -59,6 +59,9 @@ public class AdminParseController {
         ParseRequest r = req == null ? new ParseRequest() : req;
         String userId = (String) http.getAttribute("currentUserId");
 
+        // 审核闸门：只有审核通过的课程才能触发解析（控制成本，一次约 ¥0.25）
+        courseService.requireApprovedForParse(courseId);
+
         // 闸门校验 + 建任务（全部在事务内，行锁防并发）
         ParseJobEntity job = jobService.createJob(
                 courseId,

@@ -44,8 +44,11 @@ public class AdminCourseController {
     }
 
     @PostMapping
-    public ResponseEntity<AdminCourseDto> create(@Valid @RequestBody AdminCourseRequest req) {
-        return ResponseEntity.ok(service.create(req));
+    public ResponseEntity<AdminCourseDto> create(
+            @Valid @RequestBody AdminCourseRequest req,
+            @RequestAttribute(name = com.digitalhuman.security.JwtAuthenticationFilter.USER_ID_ATTRIBUTE,
+                              required = false) String ownerId) {
+        return ResponseEntity.ok(service.create(req, ownerId));
     }
 
     @PutMapping("/{id}")

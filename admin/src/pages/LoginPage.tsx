@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authApi } from "../services/api";
 import { setToken } from "../services/http";
+import { setCurrentRole } from "../services/auth";
 
 export default function LoginPage() {
   const nav = useNavigate();
@@ -17,6 +18,7 @@ export default function LoginPage() {
     try {
       const r = await authApi.login(email.trim(), password);
       setToken(r.token);
+      setCurrentRole(r.role ?? "EDITOR");
       nav("/", { replace: true });
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "登录失败");
@@ -35,6 +37,7 @@ export default function LoginPage() {
     try {
       const r = await authApi.register(email.trim(), password, email.split("@")[0]);
       setToken(r.token);
+      setCurrentRole(r.role ?? "EDITOR");
       nav("/", { replace: true });
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "注册失败");

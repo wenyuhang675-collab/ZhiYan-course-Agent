@@ -17,6 +17,19 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+/**
+ * 安全配置。
+ *
+ * <p>角色模型（2026-12-03 新增）：
+ * <ul>
+ *   <li>{@code ADMIN} —— 全部权限（含用户管理）</li>
+ *   <li>{@code OPERATOR} —— 审核上传内容、触发解析</li>
+ *   <li>{@code EDITOR} —— 上传视频、编辑课程信息</li>
+ * </ul>
+ *
+ * <p>注意 {@code UserDetailsServiceImpl} 给 ADMIN 同时授予了
+ * ROLE_OPERATOR 和 ROLE_EDITOR，所以这里不必到处写 hasAnyRole。
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -36,26 +49,59 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // 认证
+                        // ---------------- 公开 ----------------
                         .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
-                        // 前台只读
                         .requestMatchers(HttpMethod.GET, "/api/courses", "/api/courses/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/digital-scripts", "/api/digital-scripts/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/chat/**").permitAll()
-                        // 知识服务代理：演示阶段放行，生产应改 authenticated
                         .requestMatchers("/api/ai/**").permitAll()
-                        // 本地课程视频（需支持 Range 拖动）
                         .requestMatchers(HttpMethod.GET, "/videos/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/videos/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // 2026-12-03：后台管理需登录。
-                        // 注意：当前 users 表还没有 role 字段，先要求 authenticated；
-                        // 加 role 后再收紧为 hasRole('ADMIN')。
-                        .requestMatchers("/api/admin/**").authenticated()
+
+                        // ---------------- 后台：仅管理员 ----------------
+                        // 用户与角色管理是最高危操作，只有管理员能碰
+                        .requestMatchers("/api/admin/users/**").hasRole("ADMIN")
+                        // 大课程的增删改会改变整个内容结构
+                        .requestMatchers(HttpMethod.POST, "/api/admin/groups/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/groups/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/groups/**").hasRole("ADMIN")
+                        // 删除课程会连带删掉知识点，只有管理员能做
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/courses/**").hasRole("ADMIN")
+
+                        // ---------------- 后台：运营 ----------------
+                        // 审核与解析是运营职责
+                        .requestMatchers("/api/admin/review/**").hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/courses/*/parse")
+                        .hasRole("OPERATOR")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/jobs/*/cancel")
+                        .hasRole("OPERATOR")
+
+                        // ---------------- 后台：三种角色都可 ----------------
+                        .requestMatchers("/api/admin/**")
+                        .hasAnyRole("ADMIN", "OPERATOR", "EDITOR")
+
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider(userDetailsService))
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // 区分 401 与 403：
+                //   401 —— 没登录 / token 失效，前端跳登录页
+                //   403 —— 已登录但角色不够，前端提示无权限
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write(
+                                    "{\"code\":401,\"message\":\"未登录或登录已过期，请重新登录\"}");
+                        })
+                        .accessDeniedHandler((request, response, deniedException) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write(
+                                    "{\"code\":403,\"message\":\"没有权限执行该操作（当前角色权限不足）\"}");
+                        })
+                );
         return http.build();
     }
 

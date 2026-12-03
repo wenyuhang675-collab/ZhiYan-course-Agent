@@ -7,7 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 后台课程 DTO（含解析状态与小节）。
+ * 后台课程 DTO（含解析状态、审核状态与小节）。
  *
  * <p>字段名显式声明 snake_case，不依赖全局 Jackson 配置 —— 避免改名时静默失配。
  */
@@ -41,6 +41,31 @@ public class AdminCourseDto {
 
     @JsonProperty("updated_at")
     private OffsetDateTime updatedAt;
+
+    // ---------------------------------------------------------------- 审核（2026-12-03）
+
+    /** PENDING | APPROVED | REJECTED | OFFLINE */
+    @JsonProperty("review_status")
+    private String reviewStatus;
+
+    /** 审核状态中文名，前端直接展示 */
+    @JsonProperty("review_status_label")
+    private String reviewStatusLabel;
+
+    /** 审核意见（驳回原因等） */
+    @JsonProperty("review_note")
+    private String reviewNote;
+
+    /** 创建者 id（EDITOR 归属校验用） */
+    @JsonProperty("owner_id")
+    private String ownerId;
+
+    @JsonProperty("reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    /** 当前课程能否触发解析（只有 APPROVED 才行） */
+    @JsonProperty("can_parse")
+    private Boolean canParse;
 
     /** 小节列表 */
     private List<SectionInfo> sections;

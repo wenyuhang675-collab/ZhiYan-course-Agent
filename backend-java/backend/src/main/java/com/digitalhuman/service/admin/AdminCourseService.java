@@ -56,7 +56,7 @@ public class AdminCourseService {
     }
 
     @Transactional
-    public AdminCourseDto create(AdminCourseRequest req) {
+    public AdminCourseDto create(AdminCourseRequest req, String ownerId) {
         // 校验 group
         if (req.getGroupId() != null && !req.getGroupId().isBlank()) {
             groupRepo.findById(req.getGroupId())
@@ -87,6 +87,9 @@ public class AdminCourseService {
         c.setLevel(req.getLevel() == null ? "BEGINNER" : req.getLevel());
         c.setTeacher(req.getTeacher() == null ? "" : req.getTeacher());
         c.setSortOrder(req.getSortOrder() == null ? 0 : req.getSortOrder());
+        // 新建课程默认待审核；上传视频后仍保持待审核，等运营确认
+        c.setReviewStatus(CourseEntity.REVIEW_PENDING);
+        c.setOwnerId(ownerId);
         c.setCreatedAt(now);
         c.setUpdatedAt(now);
         courseRepo.save(c);
@@ -232,6 +235,22 @@ public class AdminCourseService {
     }
 
     /**
+     * 解析前的审核闸门：只有审核通过的课程才允许解析。
+     *
+     * <p>为什么设这道闸：一次云端解析约 ¥0.25。如果任何后台用户都能
+     * 直接触发，误传 100 个视频就是 ¥25。把成本闸门放在人工审核之后。
+     */
+    public void requireApprovedForParse(String courseId) {
+        CourseEntity c = courseRepo.findById(UUID.fromString(courseId))
+                .orElseThrow(() -> new BusinessException(404, "课程不存在: " + courseId));
+        if (!c.canParse()) {
+            throw new BusinessException(409,
+                    "课程当前状态为「" + reviewLabel(c.getReviewStatus())
+                  + "」，审核通过后才能触发解析。请联系运营审核。");
+        }
+    }
+
+    /**
      * 取课程的第一个小节 id（上传时未指定 sectionId 时用）。
      *
      * @return 小节 id；课程没有小节时返回 null
@@ -315,6 +334,14 @@ public class AdminCourseService {
         dto.setCreatedAt(c.getCreatedAt());
         dto.setUpdatedAt(c.getUpdatedAt());
 
+        // 审核状态（2026-12-03）
+        dto.setReviewStatus(c.getReviewStatus());
+        dto.setReviewStatusLabel(reviewLabel(c.getReviewStatus()));
+        dto.setReviewNote(c.getReviewNote());
+        dto.setOwnerId(c.getOwnerId());
+        dto.setReviewedAt(c.getReviewedAt());
+        dto.setCanParse(c.canParse());
+
         if (c.getGroupId() != null) {
             groupRepo.findById(c.getGroupId())
                     .ifPresent(g -> dto.setGroupTitle(g.getTitle()));
@@ -351,5 +378,25 @@ public class AdminCourseService {
         });
 
         return dto;
+    }
+
+    /** 审核状态的中文名（Java 8 不支持 switch 表达式，用 if-else）。 */
+    private static String reviewLabel(String status) {
+        if (status == null) {
+            return "未知";
+        }
+        if (CourseEntity.REVIEW_PENDING.equals(status)) {
+            return "待审核";
+        }
+        if (CourseEntity.REVIEW_APPROVED.equals(status)) {
+            return "已通过";
+        }
+        if (CourseEntity.REVIEW_REJECTED.equals(status)) {
+            return "已驳回";
+        }
+        if (CourseEntity.REVIEW_OFFLINE.equals(status)) {
+            return "已下架";
+        }
+        return status;
     }
 }

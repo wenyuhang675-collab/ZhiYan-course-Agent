@@ -6,6 +6,8 @@ import CoursesPage from "./pages/CoursesPage";
 import NewCoursePage from "./pages/NewCoursePage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import JobsPage from "./pages/JobsPage";
+import ReviewPage from "./pages/ReviewPage";
+import UsersPage from "./pages/UsersPage";
 import { getToken } from "./services/http";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -19,11 +21,20 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+
       <Route
         path="/"
         element={
           <RequireAuth>
             <DashboardPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/review"
+        element={
+          <RequireAuth>
+            <ReviewPage />
           </RequireAuth>
         }
       />
@@ -65,6 +76,14 @@ export default function App() {
         element={
           <RequireAuth>
             <JobsPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/users"
+        element={
+          <RequireAuth>
+            <UsersPage />
           </RequireAuth>
         }
       />

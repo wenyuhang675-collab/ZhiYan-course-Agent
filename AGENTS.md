@@ -293,11 +293,130 @@ PARSE_MODE=cloud            # cloud | local
 |---|---|---|
 | ~~后台上传视频接口未实现~~ | ~~后台无法传视频~~ | **已完成**（2026-12-03） |
 | ~~前台 `MyVideosPage` 未删~~ | ~~上传入口仍在前台~~ | **已完成**（2026-12-03） |
-| `/api/admin/**` 只要求登录 | `users` 表无 role 字段，任何登录用户都能进后台 | 待加 role |
+| ~~`/api/admin/**` 只要求登录~~ | ~~任何登录用户都能进后台~~ | **已完成**（三角色，2026-12-03） |
 | 逐字讲解原文丢失 | 云端只给要点，非逐字转写 | 已知取舍 |
 | 节点粒度偏粗 | answer_relevancy 0.621 | 待按小标题切分 |
 | 知识点不支持人工校对 | 只能看，不能改标题/总结 | 待做 |
 | 删除课程不清理知识点 | 课程删了，SQLite 里的知识点还在 | 待做 |
+| 前台未过滤下架课程 | `OFFLINE` 课程在 `/api/courses` 仍可见 | 待做 |
+
+---
+
+## 十三、角色与权限（2026-12-03）
+
+### 三角色
+
+| 角色 | 标识 | 职责 |
+|---|---|---|
+| **管理员** | `ADMIN` | 全部权限：用户/角色管理、大课程增删、课程删除、审核、解析 |
+| **运营** | `OPERATOR` | 审核上传内容、触发解析、下架 |
+| **后台用户** | `EDITOR` | 上传视频、编辑课程信息、维护小节 |
+
+**默认角色 `EDITOR`**（最小权限）。新注册用户需要管理员手动提权。
+
+### 核心业务流程
+
+```
+① EDITOR 建课程 + 上传视频
+   courses.review_status = PENDING
+
+② OPERATOR 审核
+   ├─ 通过 → APPROVED（可触发解析，前台可见）
+   └─ 驳回 → REJECTED（需重新上传，必填原因）
+
+③ OPERATOR 触发解析
+   解析完成后前台可见
+
+④ OPERATOR 可下架
+   OFFLINE（前台不可见，数据保留，可重新上架）
+```
+
+### 为什么「审核后才能解析」
+
+解析一次约 **¥0.25**。若任何后台用户都能直接触发，误传 100 个垃圾视频就是 ¥25。
+**把成本闸门放在人工审核之后。**
+
+### 权限矩阵（关键部分）
+
+| 操作 | ADMIN | OPERATOR | EDITOR |
+|---|:---:|:---:|:---:|
+| 用户管理 / 改角色 | ✅ | ❌ | ❌ |
+| 新建/删除大课程 | ✅ | ❌ | ❌ |
+| 删除课程 | ✅ | ❌ | ❌ |
+| 审核通过/驳回/下架 | ✅ | ✅ | ❌ |
+| 触发解析 / 取消任务 | ✅ | ✅ | ❌ |
+| 新建课程 / 上传视频 | ✅ | ✅ | ✅ |
+| 编辑课程描述 / 小节 | ✅ | ✅ | ✅ |
+| 查看知识点 | ✅ | ✅ | ✅ |
+
+### 实现要点
+
+**① 角色从数据库实时读取，不从 JWT claim 读**
+
+```java
+// UserDetailsServiceImpl：每次请求按 users.role 重建权限
+.authorities(buildAuthorities(user.getRole()))
+```
+
+好处：改角色**立即生效**，不用等 token 过期。
+JWT 里的 `role` claim 仅供前端显示菜单，**不作为鉴权依据**。
+
+**② ADMIN 自动拥有下级权限**
+
+```java
+if (ADMIN) {
+    list.add(ROLE_EDITOR);
+    list.add(ROLE_OPERATOR);
+    list.add(ROLE_ADMIN);
+}
+```
+
+这样 SecurityConfig 里不用到处写 `hasAnyRole("ADMIN","OPERATOR")`。
+
+**③ 401 与 403 必须区分**
+
+| 状态码 | 含义 | 前端动作 |
+|---|---|---|
+| 401 | 没登录 / token 失效 | 跳登录页 |
+| 403 | 已登录但角色不够 | 提示无权限 |
+
+Spring Security 默认对两者都返回 403，需要显式配置
+`authenticationEntryPoint`（401）和 `accessDeniedHandler`（403）。
+
+**④ 角色保护规则**
+
+- 不能改**自己**的角色（防止管理员误把自己降级后没人能改回来）
+- 系统至少保留**一个管理员**（降级最后一个管理员会被拒绝）
+- 非法角色字符串被白名单拒绝
+
+**⑤ 数据级权限**
+
+角色只控制「能做什么」，还要控制「能对谁做」：
+
+```java
+// EDITOR 只能删自己上传的资产
+if (role == EDITOR && !asset.getOwnerId().equals(currentUserId)) {
+    throw new BusinessException(403, "只能删除自己上传的视频");
+}
+```
+
+### 数据库变更
+
+```sql
+ALTER TABLE users ADD COLUMN role VARCHAR(16) NOT NULL DEFAULT 'EDITOR';
+CREATE INDEX idx_users_role ON users(role);
+
+ALTER TABLE courses
+    ADD COLUMN review_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    ADD COLUMN review_note   VARCHAR(1000) NULL,
+    ADD COLUMN reviewed_by   char(36) NULL,
+    ADD COLUMN reviewed_at   datetime NULL,
+    ADD COLUMN owner_id      char(36) NULL;
+CREATE INDEX idx_courses_review ON courses(review_status, created_at);
+CREATE INDEX idx_courses_owner  ON courses(owner_id);
+```
+
+迁移脚本：`backend-ai/backend/scripts/migrate_roles.py`（幂等可重复执行）
 
 ### 上传链路的实现要点（2026-12-03）
 
