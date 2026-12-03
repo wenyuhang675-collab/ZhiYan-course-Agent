@@ -120,6 +120,30 @@ public class ZhiyanService {
         return objectMapper.readTree(resp.body());
     }
 
+    /**
+     * PATCH 转发（部分更新）。
+     *
+     * <p>用于知识点人工校对 —— 只传要改的字段，未传的保持不变。
+     * 用 PATCH 而不是 PUT，是因为 PUT 语义是「整体替换」，
+     * 前端只想改一个标题时不该把其他字段也重发一遍。
+     */
+    public JsonNode patch(String path, Object body, String userId) throws Exception {
+        String json = objectMapper.writeValueAsString(body);
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(props.getBaseUrl() + path))
+                .timeout(Duration.ofSeconds(props.getTimeoutSeconds()))
+                .header("Content-Type", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
+        if (userId != null && !userId.isBlank()) {
+            builder.header("X-User-Id", userId);
+        }
+        HttpRequest req = builder.build();
+        HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+        if (resp.statusCode() >= 400) {
+            throw new IllegalStateException("知识服务返回 " + resp.statusCode() + ": " + resp.body());
+        }
+        return objectMapper.readTree(resp.body());
+    }
+
     /** DELETE 转发。 */
     public JsonNode delete(String path) throws Exception {
         return delete(path, null);

@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from langchain_chroma import Chroma
@@ -15,6 +16,8 @@ from langchain_core.documents import Document
 
 from ..config import CHROMA_DIR
 from . import store as node_store
+
+log = logging.getLogger("zhiyan.index")
 
 COLLECTION = "video_nodes"
 
@@ -92,6 +95,27 @@ def index_course(course_id: str) -> int:
     if texts:
         store.add_texts(texts=texts, metadatas=metadatas, ids=ids)
     return len(texts)
+
+
+def delete_course_index(course_id: str) -> int:
+    """删除某门课的全部向量索引。
+
+    用于「删除课程」时同步清理，否则会留下孤儿向量：
+    检索时命中已删除的课程，但取节点时查不到，表现为「引用了一条不存在的内容」。
+
+    Returns:
+        删除的向量条数（Chroma 不返回精确数，这里返回尝试删除的节点数）
+    """
+    nodes = node_store.list_nodes(course_id)
+    if not nodes:
+        return 0
+    store = build_vectorstore()
+    try:
+        store.delete(where={"course_id": course_id})
+    except Exception as exc:  # noqa: BLE001
+        log.warning("删除课程向量失败 course=%s: %s", course_id, exc)
+        return 0
+    return len(nodes)
 
 
 def _course_display_names() -> dict[str, str]:

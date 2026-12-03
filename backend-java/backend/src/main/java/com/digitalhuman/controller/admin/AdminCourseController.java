@@ -22,9 +22,12 @@ import java.util.List;
 public class AdminCourseController {
 
     private final AdminCourseService service;
+    private final com.digitalhuman.service.ZhiyanService zhiyanService;
 
-    public AdminCourseController(AdminCourseService service) {
+    public AdminCourseController(AdminCourseService service,
+                                 com.digitalhuman.service.ZhiyanService zhiyanService) {
         this.service = service;
+        this.zhiyanService = zhiyanService;
     }
 
     /**
@@ -58,13 +61,20 @@ public class AdminCourseController {
     }
 
     /**
-     * 删除课程。
+     * 删除课程（含同步清理知识库）。
+     *
+     * <p>会删三处：
+     * <ol>
+     *   <li>MySQL：courses + course_sections</li>
+     *   <li>SQLite：video_courses + video_nodes</li>
+     *   <li>Chroma：该课程的向量索引</li>
+     * </ol>
      *
      * <p>有解析任务进行中时返回 409，避免删掉正在写的数据。
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(id);
+        service.deleteWithKnowledgeBase(id, zhiyanService);
         return ResponseEntity.ok().build();
     }
 

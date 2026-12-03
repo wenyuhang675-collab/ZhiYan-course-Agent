@@ -9,6 +9,7 @@ import {
 } from "../components/Ui";
 import { courseApi, nodeApi, parseApi } from "../services/api";
 import { ConflictError } from "../services/http";
+import { can, currentRole } from "../services/auth";
 import type { AdminCourse, ParseInfo } from "../types";
 
 type NodeItem = {
@@ -30,6 +31,14 @@ export default function CourseDetailPage() {
   const [busy, setBusy] = useState(false);
   const [force, setForce] = useState(false);
   const [nodes, setNodes] = useState<NodeItem[]>([]);
+  // 知识点校对状态（2026-12-03）
+  const [editing, setEditing] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editSummary, setEditSummary] = useState("");
+  const [editVr, setEditVr] = useState("");
+  const [saving, setSaving] = useState(false);
+  /** 运营/管理员才能改知识点（后端也会拦，这只是按钮显隐） */
+  const canEditNode = can(currentRole(), "review");
   const timer = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
@@ -136,6 +145,58 @@ export default function CourseDetailPage() {
       await reload();
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "取消失败");
+    }
+  }
+
+  /** 开始编辑某个知识点 */
+  function startEdit(n: NodeItem) {
+    setEditing(n.index);
+    setEditTitle(n.title);
+    setEditSummary("");
+    setEditVr(n.visual_relations);
+    setErr("");
+  }
+
+  /**
+   * 保存校对。
+   *
+   * 只提交真正改过的字段 —— 没改的不传，避免无谓的索引重建。
+   */
+  async function saveEdit(index: number) {
+    const cur = nodes.find((x) => x.index === index);
+    if (!cur) return;
+
+    const patch: {
+      title?: string;
+      summary?: string;
+      visual_relations?: string;
+    } = {};
+    if (editTitle.trim() && editTitle.trim() !== cur.title) {
+      patch.title = editTitle.trim();
+    }
+    if (editVr.trim() !== cur.visual_relations) {
+      patch.visual_relations = editVr.trim();
+    }
+    if (editSummary.trim()) {
+      patch.summary = editSummary.trim();
+    }
+
+    if (Object.keys(patch).length === 0) {
+      setEditing(null);
+      return;
+    }
+
+    setSaving(true);
+    setErr("");
+    try {
+      await nodeApi.patch(id, index, patch);
+      setEditing(null);
+      setNotice(`已保存知识点 #${index} 的修改`);
+      await reload();
+    } catch (ex) {
+      setErr(ex instanceof Error ? ex.message : "保存失败");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -302,29 +363,89 @@ export default function CourseDetailPage() {
                 key={n.index}
                 className="rounded-lg border border-gray-200 bg-white px-4 py-3"
               >
-                <div className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs text-gray-400">
-                    #{n.index}
-                  </span>
-                  <span className="font-medium text-gray-900">{n.title}</span>
-                  <span className="ml-auto font-mono text-xs text-gray-400">
-                    {fmtSec(n.start)} – {fmtSec(n.end)}
-                  </span>
-                </div>
-                {n.visual_relations ? (
-                  <div className="mt-1.5 text-xs text-gray-600">
-                    <span className="mr-1 rounded bg-purple-50 px-1.5 py-0.5 text-purple-700">
-                      图示
-                    </span>
-                    {n.visual_relations}
+                {editing === n.index ? (
+                  /* ---------- 编辑态 ---------- */
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-gray-400">
+                        #{n.index}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {fmtSec(n.start)} – {fmtSec(n.end)}
+                        <span className="ml-1 text-gray-400">（时间轴不可改）</span>
+                      </span>
+                    </div>
+                    <input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="标题"
+                      className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
+                    />
+                    <input
+                      value={editVr}
+                      onChange={(e) => setEditVr(e.target.value)}
+                      placeholder="图示关系"
+                      className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
+                    />
+                    <textarea
+                      value={editSummary}
+                      onChange={(e) => setEditSummary(e.target.value)}
+                      placeholder="总结（留空则不修改）"
+                      rows={2}
+                      className="w-full rounded border border-gray-300 px-2 py-1.5 text-sm outline-none focus:border-blue-500"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => saveEdit(n.index)}
+                        disabled={saving}
+                        className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                      >
+                        {saving ? "保存中…" : "保存"}
+                      </button>
+                      <button
+                        onClick={() => setEditing(null)}
+                        className="rounded border border-gray-300 px-3 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                      >
+                        取消
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="mt-1.5 text-xs text-gray-400">
-                    <span className="mr-1 rounded bg-gray-50 px-1.5 py-0.5">
-                      图示
-                    </span>
-                    无（该页无可识别的图示关系）
-                  </div>
+                  /* ---------- 展示态 ---------- */
+                  <>
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-xs text-gray-400">
+                        #{n.index}
+                      </span>
+                      <span className="font-medium text-gray-900">{n.title}</span>
+                      <span className="ml-auto font-mono text-xs text-gray-400">
+                        {fmtSec(n.start)} – {fmtSec(n.end)}
+                      </span>
+                      {canEditNode && (
+                        <button
+                          onClick={() => startEdit(n)}
+                          className="text-xs text-blue-600 hover:underline"
+                        >
+                          校对
+                        </button>
+                      )}
+                    </div>
+                    {n.visual_relations ? (
+                      <div className="mt-1.5 text-xs text-gray-600">
+                        <span className="mr-1 rounded bg-purple-50 px-1.5 py-0.5 text-purple-700">
+                          图示
+                        </span>
+                        {n.visual_relations}
+                      </div>
+                    ) : (
+                      <div className="mt-1.5 text-xs text-gray-400">
+                        <span className="mr-1 rounded bg-gray-50 px-1.5 py-0.5">
+                          图示
+                        </span>
+                        无（该页无可识别的图示关系）
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             ))}

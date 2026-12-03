@@ -76,6 +76,9 @@ public class SecurityConfig {
                         .hasRole("OPERATOR")
                         .requestMatchers(HttpMethod.POST, "/api/admin/jobs/*/cancel")
                         .hasRole("OPERATOR")
+                        // 知识点校对：运营能改（看到识别错字直接修，不用重解析）
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/courses/*/nodes/*")
+                        .hasRole("OPERATOR")
 
                         // ---------------- 后台：三种角色都可 ----------------
                         .requestMatchers("/api/admin/**")

@@ -101,7 +101,15 @@ export const http = {
       method: "PUT",
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  /** PATCH：部分更新（只传要改的字段） */
+  patch: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "PATCH",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   upload: <T>(path: string, form: FormData) =>
     request<T>(path, { method: "POST", body: form }),
+  /** 通用请求（需要自定义 method 时用） */
+  request,
 };

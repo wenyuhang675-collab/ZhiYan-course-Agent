@@ -166,3 +166,58 @@ def stats() -> dict[str, Any]:
         "nodes": int(nodes or 0),
         "covered_seconds": round(float(total or 0), 1),
     }
+
+# ---------------------------------------------------------------- 人工校对（2026-12-03）
+
+# 允许人工修改的字段白名单。
+# 为什么限制这么严：时间轴(start/end)改了会让播放器跳错位置，
+# terms/narration 是从视频提取的，人工改容易失真 —— 这两类要改应该重解析。
+EDITABLE_NODE_FIELDS = {"title", "summary", "key_points", "visual_relations"}
+
+
+def update_node(course_id: str, node_index: int, patch: dict[str, Any]) -> dict[str, Any] | None:
+    """人工校对单个知识点。
+
+    Args:
+        course_id: 课程 id
+        node_index: 节点序号
+        patch: 要改的字段，只接受 EDITABLE_NODE_FIELDS 里的键
+
+    Returns:
+        更新后的节点；节点不存在返回 None
+
+    Raises:
+        ValueError: patch 里有不允许改的字段
+    """
+    illegal = set(patch.keys()) - EDITABLE_NODE_FIELDS
+    if illegal:
+        raise ValueError(
+            f"不允许修改这些字段：{sorted(illegal)}。"
+            f"可改的只有：{sorted(EDITABLE_NODE_FIELDS)}"
+        )
+    if not patch:
+        return get_node(course_id, node_index)
+
+    conn = get_conn()
+    sets, params = [], []
+    for key, value in patch.items():
+        if key in ("key_points",):
+            sets.append(f"{key}=?")
+            params.append(json.dumps(value or [], ensure_ascii=False))
+        else:
+            sets.append(f"{key}=?")
+            params.append("" if value is None else str(value))
+
+    # 记录人工编辑痕迹：解析时可能被覆盖，所以要能看出来哪些是改过的
+    sets.append("edited_at=?")
+    params.append(time.time())
+
+    params.extend([course_id, int(node_index)])
+    cur = conn.execute(
+        f"UPDATE video_nodes SET {', '.join(sets)} WHERE course_id=? AND node_index=?",
+        params,
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        return None
+    return get_node(course_id, node_index)

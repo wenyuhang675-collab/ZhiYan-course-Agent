@@ -6,7 +6,10 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from ..memory import store as db
 from ..video import index as node_index
@@ -137,3 +140,77 @@ async def node_at(
             "visual_relations": node.get("visual_relations") or "",
         },
     }
+
+@router.delete("/{course_id}")
+async def delete_course(course_id: str) -> dict:
+    """删除课程的知识点与向量索引。
+
+    <p>后台删除课程时调用，保证 MySQL 与 SQLite/Chroma 一致。
+    不删资产文件（video_assets）——那是另一条链路，由 /api/assets/{id} 管理。
+    """
+    course = nodes.get_course(course_id)
+    if course is None:
+        # 幂等：已经不存在也返回成功，避免后台删除流程因重试失败
+        return {"deleted": course_id, "node_count": 0, "indexed": 0, "already_absent": True}
+
+    node_count = len(nodes.list_nodes(course_id))
+
+    # 先删向量（依赖节点数据取 id），再删数据库
+    indexed = node_index.delete_course_index(course_id)
+    nodes.delete_course(course_id)
+
+    return {
+        "deleted": course_id,
+        "node_count": node_count,
+        "indexed": indexed,
+        "already_absent": False,
+    }
+
+# ---------------------------------------------------------------- 人工校对（2026-12-03）
+
+
+class NodePatch(BaseModel):
+    """知识点可编辑字段。
+
+    注意：**不包含** start/end —— 时间轴是解析产物，
+    人工改会让播放器跳错位置。要改时间轴只能重解析。
+
+    **不包含** terms/teacher_additions —— 从视频提取的，
+    人工改容易失真，需要改应该重解析。
+    """
+
+    title: str | None = Field(None, max_length=200)
+    summary: str | None = Field(None, max_length=2000)
+    key_points: list[str] | None = None
+    visual_relations: str | None = Field(None, max_length=1000)
+
+
+@router.patch("/{course_id}/nodes/{node_index}")
+async def update_node(course_id: str, node_index: int, patch: NodePatch) -> dict:
+    """人工校对单个知识点（改标题/总结/关键点/图示关系）。
+
+    <p>只更新传入的字段，未传的保持原样。
+    <p>改动会写 edited_at 时间戳，便于区分「机器产出」和「人工修订」。
+    """
+    if nodes.get_course(course_id) is None:
+        raise HTTPException(404, f"课程不存在: {course_id}")
+
+    data = {k: v for k, v in patch.model_dump().items() if v is not None}
+    if not data:
+        raise HTTPException(400, "没有提供任何要修改的字段")
+
+    try:
+        updated = nodes.update_node(course_id, node_index, data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+    if updated is None:
+        raise HTTPException(404, f"知识点不存在: {course_id}:{node_index}")
+
+    # 内容改了要重建索引，否则检索还是旧内容
+    try:
+        node_index.index_course(course_id)
+    except Exception as exc:  # noqa: BLE001 - 索引失败不影响本次修改
+        return {"node": updated, "index_warning": str(exc)}
+
+    return {"node": updated}

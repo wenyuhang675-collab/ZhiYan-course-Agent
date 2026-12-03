@@ -153,6 +153,37 @@ public class AdminCourseService {
     }
 
     /**
+     * 删除课程并同步清理知识库（SQLite 知识点 + Chroma 向量）。
+     *
+     * <p><b>顺序不能反</b>：先删 MySQL，再通知 Python。
+     * 如果先删知识库、后删 MySQL 失败，会出现「课程还在但知识点没了」——
+     * 用户点进去空白，这是对用户可见的故障。
+     * 反过来是「课程没了但知识点还在」，最多留垃圾数据，不影响使用。
+     *
+     * <p>Python 删除失败不阻断主流程 —— 课程该删还是要删，
+     * 只记 WARN 日志，留给后续清理兜底。
+     */
+    @Transactional
+    public void deleteWithKnowledgeBase(String id,
+                                        com.digitalhuman.service.ZhiyanService zhiyan) {
+        CourseEntity c = courseRepo.findById(UUID.fromString(id))
+                .orElseThrow(() -> new BusinessException(404, "课程不存在: " + id));
+        String title = c.getTitle();
+
+        // ① 先删 MySQL（含小节）
+        delete(id);
+
+        // ② 再删知识库（失败只告警，不回滚已完成的删除）
+        try {
+            zhiyan.delete("/api/courses/" + id, null);
+            log.info("已清理知识库 course={} title={}", id, title);
+        } catch (Exception exc) {
+            log.warn("清理知识库失败 course={} title={} —— 知识点可能残留，需手工清理: {}",
+                    id, title, exc.getMessage());
+        }
+    }
+
+    /**
      * 绑定视频到课程的某个小节。
      *
      * <p><b>防重复核心</b>：检查该 videoUrl 是否已被其他小节占用。

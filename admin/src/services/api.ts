@@ -113,6 +113,27 @@ export const nodeApi = {
     http.get<Record<string, unknown>>(
       `/api/admin/courses/${courseId}/nodes/${index}`
     ),
+
+  /**
+   * 人工校对知识点。
+   *
+   * 只允许改 4 个字段：title / summary / key_points / visual_relations。
+   * 时间轴（start/end）不允许改 —— 改了播放器会跳错位置。
+   */
+  patch: (
+    courseId: string,
+    index: number,
+    patch: {
+      title?: string;
+      summary?: string;
+      key_points?: string[];
+      visual_relations?: string;
+    }
+  ) =>
+    http.patch<{ node: Record<string, unknown>; index_warning?: string }>(
+      `/api/admin/courses/${courseId}/nodes/${index}`,
+      patch
+    ),
 };
 
 // ---------------------------------------------------------------- 认证

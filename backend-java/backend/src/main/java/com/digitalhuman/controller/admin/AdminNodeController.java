@@ -2,6 +2,7 @@ package com.digitalhuman.controller.admin;
 
 import com.digitalhuman.exception.BusinessException;
 import com.digitalhuman.service.ZhiyanService;
+import com.digitalhuman.service.admin.AdminNodeService;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +24,11 @@ import java.util.Map;
 public class AdminNodeController {
 
     private final ZhiyanService zhiyan;
+    private final AdminNodeService nodeService;
 
-    public AdminNodeController(ZhiyanService zhiyan) {
+    public AdminNodeController(ZhiyanService zhiyan, AdminNodeService nodeService) {
         this.zhiyan = zhiyan;
+        this.nodeService = nodeService;
     }
 
     /**
@@ -80,5 +83,27 @@ public class AdminNodeController {
             return exc.getClass().getSimpleName();
         }
         return m.length() > 180 ? m.substring(0, 180) + "…" : m;
+    }
+
+    /**
+     * 人工校对知识点。
+     *
+     * <p>只允许改 4 个字段：title / summary / key_points / visual_relations。
+     * **时间轴（start/end）不允许改** —— 改了会让播放器定位错乱，
+     * 且和视频实际画面对不上，只能通过重解析修正。
+     *
+     * <p>权限：ADMIN / OPERATOR（在 SecurityConfig 限制）。
+     *
+     * <p>请求体示例：
+     * <pre>
+     * { "title": "进程的组成——PCB", "summary": "PCB 是进程存在的唯一标志" }
+     * </pre>
+     */
+    @PatchMapping("/courses/{courseId}/nodes/{nodeIndex}")
+    public ResponseEntity<Map<String, Object>> patchNode(
+            @PathVariable String courseId,
+            @PathVariable int nodeIndex,
+            @RequestBody Map<String, Object> patch) {
+        return ResponseEntity.ok(nodeService.patchNode(courseId, nodeIndex, patch));
     }
 }
