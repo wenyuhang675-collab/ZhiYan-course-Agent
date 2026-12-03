@@ -3,7 +3,7 @@ package com.digitalhuman.controller.admin;
 import com.digitalhuman.dto.admin.ParseRequest;
 import com.digitalhuman.exception.BusinessException;
 import com.digitalhuman.model.ParseJobEntity;
-import com.digitalhuman.service.ParseExecutor;
+import com.digitalhuman.service.ParseQueueScheduler;
 import com.digitalhuman.service.ParseJobService;
 import com.digitalhuman.service.admin.AdminCourseService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,14 +26,14 @@ import java.util.Map;
 public class AdminParseController {
 
     private final ParseJobService jobService;
-    private final ParseExecutor executor;
+    private final ParseQueueScheduler scheduler;
     private final AdminCourseService courseService;
 
     public AdminParseController(ParseJobService jobService,
-                                ParseExecutor executor,
+                                ParseQueueScheduler scheduler,
                                 AdminCourseService courseService) {
         this.jobService = jobService;
-        this.executor = executor;
+        this.scheduler = scheduler;
         this.courseService = courseService;
     }
 
@@ -82,14 +82,23 @@ public class AdminParseController {
             throw new BusinessException(409,
                     "该课程还没有上传视频。请先在后台「课程详情 → 上传视频」。");
         }
-        executor.execute(job.getId(), assetId);
 
+        // 回填 assetId 后任务进入 QUEUED，由 ParseQueueScheduler 出队执行。
+        // 不在这里直接跑 —— 并发控制统一交给队列，避免绕过并发上限。
+        jobService.attachAsset(job.getId(), assetId, null);
+
+        var qs = scheduler.status();
+        int ahead = Math.max(0, qs.queued() - 1);   // 自己也算一个
         Map<String, Object> body = new HashMap<>();
         body.put("jobId", job.getId());
-        body.put("status", job.getStatus());
+        body.put("status", ParseJobEntity.STATUS_QUEUED);
         body.put("version", job.getVersion());
         body.put("assetId", assetId);
-        body.put("message", "解析任务已启动，请轮询 /api/admin/jobs/" + job.getId() + " 查看进度");
+        body.put("queueAhead", ahead);
+        body.put("message", ahead > 0
+                ? String.format("已加入队列，前面还有 %d 个任务，预计等待约 %d 秒",
+                        ahead, ahead * 60)
+                : "已加入队列，即将开始解析");
         return ResponseEntity.ok(body);
     }
 
@@ -132,6 +141,23 @@ public class AdminParseController {
         return ResponseEntity.ok(jobService.stats());
     }
 
+    /**
+     * 队列状态：排队数 / 运行数 / 并发上限。
+     *
+     * <p>前端用来展示「还有几个在排队」，运营据此判断是否需要等待。
+     */
+    @GetMapping("/jobs/queue")
+    public ResponseEntity<Map<String, Object>> queueStatus() {
+        var qs = scheduler.status();
+        Map<String, Object> body = new HashMap<>();
+        body.put("queued", qs.queued());
+        body.put("running", qs.running());
+        body.put("maxConcurrent", qs.maxConcurrent());
+        body.put("inFlight", qs.inFlight());
+        body.put("available", Math.max(0, qs.maxConcurrent() - qs.running()));
+        return ResponseEntity.ok(body);
+    }
+
     private Map<String, Object> toMap(ParseJobEntity j) {
         Map<String, Object> m = new HashMap<>();
         m.put("id", j.getId());
@@ -144,6 +170,10 @@ public class AdminParseController {
         m.put("nodeCount", j.getNodeCount());
         m.put("error", j.getError());
         m.put("version", j.getVersion());
+        // 队列相关（2026-12-03）
+        m.put("attempt", j.getAttempt());
+        m.put("heartbeatAt", j.getHeartbeatAt());
+        m.put("queuePosition", j.getQueuePosition());
         m.put("startedAt", j.getStartedAt());
         m.put("finishedAt", j.getFinishedAt());
         m.put("createdAt", j.getCreatedAt());

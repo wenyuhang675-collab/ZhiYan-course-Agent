@@ -28,15 +28,6 @@ spring:
 server:
   port: 8081
 
-minimax:
-  api:
-    base-url: https://api.minimax.chat
-    # 密钥从环境变量注入，不要写进配置文件
-    api-key: ${MINIMAX_API_KEY:}
-    group-id: ${MINIMAX_GROUP_ID:}
-    model: MiniMax-M2.7
-    temperature: 0.7
-    max-tokens: 2048
 
 security:
   jwt:
@@ -56,3 +47,19 @@ zhiyan:
   courses:
     deadlock: 8959e440-c534-11f0-bbfe-d4939027e4ff            # 死锁概念
     producer-consumer: 6720d5d5-c534-11f0-bbfe-d4939027e4ff    # 生产者消费者问题
+
+# 解析任务队列（2026-12-03）
+# 关键作用：把「@Async 无上限并发」改成「排队 + 固定 worker 数」
+parse:
+  queue:
+    # 同时解析几个。一次解析占一个云端调用名额，2 个既能并行又不至于打爆限流
+    max-concurrent: 2
+    # 失败重试上限（含首次）。3 次内基本能扛过网络抖动，再多只是烧钱
+    max-attempts: 3
+    # RUNNING 超过这么久没心跳，判定 worker 已死（服务重启/崩溃），重新排队
+    stale-timeout-minutes: 30
+    # 扫描间隔（毫秒）。5 秒对「解析 47 秒」这个量级完全够
+    scan-interval-ms: 5000
+    # 单个任务最长执行时间（分钟）
+    job-timeout-minutes: 20
+

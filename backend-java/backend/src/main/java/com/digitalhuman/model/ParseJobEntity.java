@@ -71,6 +71,31 @@ public class ParseJobEntity {
     @Column(nullable = false)
     private Integer version = 0;
 
+    // ---------------------------------------------------------------- 队列（2026-12-03）
+
+    /**
+     * 已尝试次数（含首次）。用于重试上限判断。
+     *
+     * <p>为什么单独一个字段而不是从日志推断：需要能直接 SQL 查「失败 3 次的任务」，
+     * 而且重试决策要在毫秒级做出，不能靠翻日志。
+     */
+    @Column(name = "attempt", nullable = false)
+    private Integer attempt = 0;
+
+    /**
+     * 心跳时间：worker 每次更新进度时刷新。
+     *
+     * <p>用途：判定「卡死」。如果 RUNNING 但心跳停在 30 分钟前，
+     * 说明 worker 进程已经没了（服务重启/崩溃），需要把任务重新排队。
+     * 没有这个字段，任务会永久卡在 RUNNING。
+     */
+    @Column(name = "heartbeat_at")
+    private OffsetDateTime heartbeatAt;
+
+    /** 队列位置（仅 QUEUED 时有意义，前端展示「前面还有 N 个」）。 */
+    @Column(name = "queue_position")
+    private Integer queuePosition;
+
     @Column(name = "started_at")
     private OffsetDateTime startedAt;
 

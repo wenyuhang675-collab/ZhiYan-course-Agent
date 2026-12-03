@@ -318,12 +318,117 @@ PARSE_MODE=cloud            # cloud | local
 | ~~知识点不支持人工校对~~ | ~~只能看不能改~~ | **已完成**（2026-12-03） |
 | 逐字讲解原文丢失 | 云端只给要点，非逐字转写 | 已知取舍 |
 | 节点粒度偏粗 | answer_relevancy 0.621 | 待按小标题切分 |
-| 解析是同步阻塞 | 单机同时只能跑有限个任务 | 待做队列 |
+| ~~解析是同步阻塞~~ | ~~并发无上限~~ | **已完成**（队列，2026-12-03） |
 | 资产文件不随课程删除 | `data/uploads/` 会积累垃圾文件 | 待做定期清理 |
+| 队列是单机内存态 | 多机部署会重复出队 | 待做分布式锁 |
 
 ---
 
-## 十三、内容状态机（2026-12-03）
+## 十三、解析任务队列（2026-12-03）
+
+### 为什么需要
+
+改造前 `@Async` 直接执行，**Spring Boot 默认线程池无上限**：
+
+- 10 个人同时点解析 = 10 个并发云端调用，容易触发限流
+- 每个任务占一个线程空转轮询最多 20 分钟
+- 服务重启后 `RUNNING` 任务永久卡住，用户看到「解析中」永不结束
+
+### 架构
+
+```
+EDITOR 上传 → createJob 建 QUEUED 任务
+                        ↓
+   ParseQueueScheduler @Scheduled 每 5 秒扫描：
+     ① recoverStale()   回收卡死任务（心跳超时 → 重新排队）
+     ② running < maxConcurrent 时 claimNext() 取队首
+     ③ 提交到固定线程池（大小 = maxConcurrent）
+                        ↓
+   ParseExecutor.runJob()：触发云端 → 轮询 → 刷心跳 → READY/FAILED
+                        ↓
+   失败 → retryOrGiveUp() → 还有额度就重新排队，否则 FAILED
+```
+
+### 配置
+
+```yaml
+parse:
+  queue:
+    max-concurrent: 2          # 同时解析几个
+    max-attempts: 3            # 失败重试上限（含首次）
+    stale-timeout-minutes: 30  # 心跳超时判定
+    scan-interval-ms: 5000     # 扫描间隔
+    job-timeout-minutes: 20    # 单任务最长执行时间
+```
+
+### 三个必须知道的实现细节
+
+#### ① 事务方法必须拆到独立 Bean
+
+**踩过的坑**：一开始把 `@Transactional` 方法放在 `ParseQueueScheduler` 里，
+由同类的 `@Scheduled` 方法直接调用 —— **Spring AOP 代理不生效**（自调用），
+带悲观锁的查询报：
+
+```
+InvalidDataAccessApiUsageException:
+Query requires transaction be in progress, but no transaction is known to be in progress
+```
+
+**原因**：`@Transactional` 靠动态代理实现，只有**跨 Bean 调用**才经过代理。
+
+**修法**：拆出 `QueueTransactionalOps` 专门放事务方法。
+
+#### ② 出队必须加悲观锁
+
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select j from ParseJobEntity j where j.status = 'QUEUED' order by j.createdAt asc")
+List<ParseJobEntity> findQueueHeadForUpdate(Pageable pageable);
+```
+
+不加锁的话，多个 worker 同时扫描会拿到同一条任务，
+导致**同一任务被并行执行两遍**（重复烧钱 + 数据竞争）。
+
+#### ③ 卡死检测必须用原生 SQL
+
+**踩过的坑**：实体字段是 `OffsetDateTime`，JDBC URL 配了
+`serverTimezone=Asia/Shanghai`。Hibernate 写入时按本地时间存（15:09），
+读取时又按 UTC 解释（15:09Z），时间比较**差 8 小时** ——
+表现为「卡死任务永远检测不到」。
+
+**修法**：用 `nativeQuery` 在 SQL 层比较，不经过 Java 侧转换：
+
+```java
+@Query(value = "SELECT * FROM parse_jobs WHERE status = 'RUNNING' "
+             + "AND (heartbeat_at IS NULL "
+             + "     OR heartbeat_at < DATE_SUB(NOW(), INTERVAL :minutes MINUTE))",
+       nativeQuery = true)
+```
+
+### 实测
+
+**并发上限（4 任务 / 上限 2）**：
+
+```
+0.0s  running=0 queued=4   ← 4 个入队
+2.4s  running=2 queued=2   ← 只跑 2 个
+4.7s  running=0 queued=2   ← 前 2 个完成
+7.5s  running=2 queued=0   ← 后 2 个开始
+9.6s  running=0 queued=0   ← 全部完成
+```
+
+**卡死恢复**：
+
+```
+2s   RUNNING  attempt=1        ← 初始卡死
+4s   attempt=2 QUEUED          ← 心跳超时，重新排队
+6s   QUEUED   RETRY_WAITING    ← 重试
+10s  FAILED   attempt=3        ← 重试耗尽
+```
+
+---
+
+## 十四、内容状态机（2026-12-03）
 
 ### 课程审核状态
 

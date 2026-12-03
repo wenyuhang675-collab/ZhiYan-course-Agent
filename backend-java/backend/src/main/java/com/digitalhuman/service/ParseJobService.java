@@ -133,16 +133,37 @@ public class ParseJobService {
         return job;
     }
 
-    /** 更新进度（由轮询线程调用）。 */
+    /** 更新进度（由 worker 轮询时调用）。同时刷新心跳。 */
     @Transactional
     public void updateProgress(String jobId, double progress, String stage) {
         jobRepo.findById(jobId).ifPresent(job -> {
             if (!job.isActive()) {
                 return;   // 已结束的任务不再更新
             }
+            OffsetDateTime now = OffsetDateTime.now(ZoneId.systemDefault());
             job.setProgress(Math.max(0, Math.min(1, progress)));
             job.setStage(stage);
-            job.setUpdatedAt(OffsetDateTime.now(ZoneId.systemDefault()));
+            job.setHeartbeatAt(now);
+            job.setUpdatedAt(now);
+            jobRepo.save(job);
+        });
+    }
+
+    /**
+     * 只刷新心跳，不改进度。
+     *
+     * <p>用途：轮询时云端进度没变化（同一 stage、progress 差值小于阈值），
+     * 但仍要告诉调度器「worker 还活着」，否则会被判卡死重新排队。
+     */
+    @Transactional
+    public void touchHeartbeat(String jobId) {
+        jobRepo.findById(jobId).ifPresent(job -> {
+            if (!ParseJobEntity.STATUS_RUNNING.equals(job.getStatus())) {
+                return;
+            }
+            OffsetDateTime now = OffsetDateTime.now(ZoneId.systemDefault());
+            job.setHeartbeatAt(now);
+            job.setUpdatedAt(now);
             jobRepo.save(job);
         });
     }
