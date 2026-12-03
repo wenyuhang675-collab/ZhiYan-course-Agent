@@ -1,0 +1,370 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: theme("fontFamily.sans");
+    background-color: #f8fafc;
+  }
+
+  a {
+    text-decoration: none;
+  }
+
+  img {
+    display: block;
+  }
+}
+
+/* ============================================================
+   智能体 Markdown 渲染样式
+   智能体输出的是标准 Markdown（加粗 / 列表 / 表格 / 代码），
+   这里给一套紧凑、易读的排版，避免默认样式过大导致气泡臃肿。
+   ============================================================ */
+.md-body {
+  font-size: 0.875rem; /* 14px */
+  line-height: 1.7;
+  color: #334155;
+  word-break: break-word;
+}
+
+/* 段落间距收紧：气泡里不需要网页级的留白 */
+.md-body > * + * {
+  margin-top: 0.6em;
+}
+
+.md-body p {
+  margin: 0;
+}
+
+.md-body strong {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.md-body em {
+  font-style: italic;
+  color: #475569;
+}
+
+/* 标题：气泡内降级处理，保持层级但不喧宾夺主 */
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4,
+.md-body h5 {
+  margin: 0.9em 0 0.35em;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.md-body > h1:first-child,
+.md-body > h2:first-child,
+.md-body > h3:first-child {
+  margin-top: 0;
+}
+
+.md-body h2 {
+  font-size: 0.95rem;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.md-body h3 {
+  font-size: 0.9rem;
+}
+
+.md-body h4 {
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.md-body h5 {
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+/* 列表：左侧缩进适中，序号/圆点对齐 */
+.md-body ul,
+.md-body ol {
+  margin: 0.4em 0 0.2em;
+  padding-left: 1.25em;
+}
+
+.md-body ul {
+  list-style: disc;
+}
+
+.md-body ol {
+  list-style: decimal;
+}
+
+.md-body li {
+  margin: 0.22em 0;
+  padding-left: 0.15em;
+}
+
+.md-body li > ul,
+.md-body li > ol {
+  margin-top: 0.2em;
+  margin-bottom: 0;
+}
+
+/* 表格：允许单元格换行（气泡宽度有限，nowrap 会把文字切掉），
+   极窄时靠外层容器横向滚动兜底 */
+.md-body table {
+  width: 100%;
+  margin: 0.5em 0;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  table-layout: auto;
+}
+
+.md-body th,
+.md-body td {
+  border: 1px solid #e2e8f0;
+  padding: 0.35em 0.6em;
+  text-align: left;
+  vertical-align: top;
+  /* 关键：允许在窄列中换行，避免被截断 */
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* 多列表格在窄气泡里会挤成竖条：给单元格一个最小宽度 + 外层横向滚动。
+   宁可让用户滑动查看，也不要把文字压成一行一个词。
+   注：用 min-width 而非 :has()，:has() 在部分环境不支持。 */
+.md-body > table {
+  display: block;
+  overflow-x: auto;
+}
+
+.md-body th,
+.md-body td {
+  min-width: 3.5em;
+}
+
+.md-body th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: #334155;
+}
+
+.md-body tr:nth-child(even) td {
+  background: #fafbfc;
+}
+
+/* 引用块 */
+.md-body blockquote {
+  margin: 0.5em 0;
+  padding: 0.4em 0.8em;
+  border-left: 3px solid #bfdbfe;
+  background: #f0f7ff;
+  color: #475569;
+  border-radius: 0 0.35em 0.35em 0;
+}
+
+.md-body blockquote p {
+  margin: 0;
+}
+
+/* 分隔线 */
+.md-body hr {
+  margin: 0.8em 0;
+  border: none;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* 链接 */
+.md-body a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-body a:hover {
+  color: #1d4ed8;
+}
+
+/* ---- 代码 ---- */
+.md-inline-code {
+  background: #f1f5f9;
+  color: #be123c;
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84em;
+}
+
+.md-code {
+  margin: 0.55em 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.md-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.6rem;
+  background: #1e293b;
+  font-size: 0.68rem;
+  color: #94a3b8;
+}
+
+.md-code-head button {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.68rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  transition: color 0.15s, background 0.15s;
+}
+
+.md-code-head button:hover {
+  color: #e2e8f0;
+  background: #334155;
+}
+
+.md-code pre {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: #e2e8f0;
+  white-space: pre;
+}
+
+.md-code code {
+  font-family: inherit;
+}
+
+/* ---- 引用角标（[1] [2] 变成可点击 chip） ---- */
+.md-cite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.05em;
+  height: 1.05em;
+  margin: 0 0.1em;
+  padding: 0 0.2em;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.25rem;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: super;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.md-cite:hover {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
+
+/* ---- 流式光标 ---- */
+.md-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  color: #3b82f6;
+  animation: md-blink 1s step-end infinite;
+}
+
+@keyframes md-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ============================================================
+   用户气泡里的 Markdown（白字背景，需要反向配色）
+   ============================================================ */
+.md-body-user {
+  color: #fff;
+}
+
+.md-body-user strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.md-body-user em {
+  color: #dbeafe;
+}
+
+.md-body-user a {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.md-body-user .md-inline-code {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.md-body-user .md-cite {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+
+.md-body-user .md-cite:hover {
+  background: #fff;
+  color: #2563eb;
+}
+
+.md-body-user blockquote {
+  background: rgba(255, 255, 255, 0.1);
+  border-left-color: rgba(255, 255, 255, 0.4);
+  color: #eff6ff;
+}
+
+.md-body-user table th {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.md-body-user th,
+.md-body-user td {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.md-body-user tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@layer utilities {
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}

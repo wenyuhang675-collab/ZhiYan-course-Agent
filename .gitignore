@@ -1,0 +1,124 @@
+# ============================================================
+# Zhiyan-Agent 单一仓库（monorepo）
+# 结构：
+#   zhiyan-ai/      Python AI 服务（FastAPI + LangGraph + 多模态解析）
+#   digital-human/  Java 宿主 + React 前端（Spring Boot 3）
+# ============================================================
+
+# ------------------------------------------------------------
+# Python —— 虚拟环境与缓存
+# ------------------------------------------------------------
+**/.venv/
+**/venv/
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+*.egg-info/
+.eggs/
+
+# ------------------------------------------------------------
+# 数据产物 —— 可重新生成，绝不进 git
+# ------------------------------------------------------------
+# 上传的原始视频（几十 MB 一个，且可从原始素材重新上传）
+zhiyan-ai/backend/app/data/uploads/
+# 解析中间产物（抽帧、音频、节点 json）
+zhiyan-ai/backend/app/data/assets/
+# 本地模型（bge / FunASR / PaddleOCR，共 4.5GB）
+zhiyan-ai/backend/app/data/models/
+# 解析输出（video_out 下的节点与音频）
+zhiyan-ai/backend/video_out/
+# 向量库（Chroma，可从 SQLite 重建）
+zhiyan-ai/backend/app/data/chroma/
+# 索引缓存
+zhiyan-ai/backend/app/data/index/
+# SQLite 运行时数据（含 WAL/SHM）
+zhiyan-ai/backend/app/data/*.db
+zhiyan-ai/backend/app/data/*.db-wal
+zhiyan-ai/backend/app/data/*.db-shm
+zhiyan-ai/backend/app/data/checkpoints.sqlite*
+# 多模态结果缓存
+zhiyan-ai/backend/app/data/mm_cache/
+# 评估中间产物（dataset.json 含大量原文，可重新导出）
+zhiyan-ai/backend/eval_out/dataset.json
+# 临时目录
+**/temp/
+**/tmp/
+**/.cache/
+
+# ------------------------------------------------------------
+# Node / 前端
+# ------------------------------------------------------------
+**/node_modules/
+**/dist/
+**/build/
+**/.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------
+# Java / Maven
+# ------------------------------------------------------------
+**/target/
+*.class
+*.jar
+*.war
+
+# ------------------------------------------------------------
+# IDE / OS
+# ------------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ------------------------------------------------------------
+# 环境变量与密钥 —— 绝对不进 git
+# ------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+# DashScope / 阿里云密钥
+**/secrets/
+
+# ------------------------------------------------------------
+# 视频素材 —— 单文件 100MB 是 GitHub 硬限制，且 LFS 配额小
+# ------------------------------------------------------------
+digital-human/backend/videos/
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+# 音频中间产物
+*.wav
+*.m4a
+*.flac
+
+# ------------------------------------------------------------
+# 日志
+# ------------------------------------------------------------
+*.log
+logs/
+
+# ------------------------------------------------------------
+# 迁移时的旧 git 备份 —— 内含 188MB pack，绝不能进仓库
+# ------------------------------------------------------------
+**/.git.bak/
+**/.git.bak
+
+# 解析中间产物（帧图片，可重新生成）
+zhiyan-ai/backend/pipeline_out/
+zhiyan-ai/demo/data/
+docs/nodeframes/
+docs/screenshots/
+docs/demo_shots/
+docs/gapcheck/
+docs/video_types/

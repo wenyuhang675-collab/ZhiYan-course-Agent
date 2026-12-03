@@ -1,0 +1,48 @@
+# ---- Java / backend ----
+backend/target/
+*.class
+*.jar
+*.log
+*.war
+
+# ---- Node / frontend ----
+frontend/node_modules/
+tests/node_modules/
+tools/node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- Build output ----
+dist/
+build/
+out/
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Env / secrets ----
+.env
+.env.local
+.env.*.local
+
+# ---- Logs & temp ----
+*.log
+logs/
+tmp/
+temp/
+
+# ---- Tests ----
+tests/
+
+# ----tools -----
+tools/

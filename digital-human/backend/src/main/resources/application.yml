@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/ai_pp?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+    username: root
+    password: wyh250250250
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect
+        type:
+          preferred_uuid_jdbc_type: CHAR
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+server:
+  port: 8081
+
+minimax:
+  api:
+    base-url: https://api.minimax.chat
+    api-key: sk-cp-aM5MzoZCLj4bpBKz_4l4p_E_i2jsnsxY70TWGAPdTHBuFw5fjrtw0ncNBOz3uNhvtn56up5Anjg8SCb08GGpSpO_Kw-HIlovdhxfr7eDIaCtrgAekdEQFhI
+    group-id: 2037028737098195931
+    model: MiniMax-M2.7
+    temperature: 0.7
+    max-tokens: 2048
+
+security:
+  jwt:
+    secret: ZGlnaXRhbGh1bWFuX3R1dG9yX3Byb2plY3Rfand0X3NlY3JldA==
+    expiration: 604800
+
+logging:
+  level:
+    org.springframework.security: INFO
+
+# 知识服务（知言 Agent）：视频知识点解析 + 旁听智能体
+# 课程映射按 "slug: 本地课程UUID" 写，本地课程 id 见 ai_pp.courses 表
+zhiyan:
+  base-url: http://127.0.0.1:8000
+  timeout-seconds: 180
+  courses:
+    deadlock: 8959e440-c534-11f0-bbfe-d4939027e4ff            # 死锁概念
+    producer-consumer: 6720d5d5-c534-11f0-bbfe-d4939027e4ff    # 生产者消费者问题

@@ -1,0 +1,283 @@
+# AGENTS.md — Zhiyan-Agent 约束文档
+
+> 本文件是**单点事实源**：所有 agent（含人类协作者）在改动本仓库前必须先读。
+> 规则只写「禁止什么」和「判据是什么」，不写「建议」。
+> 最后更新：2026-12-03
+
+---
+
+## 一、仓库结构（唯一事实）
+
+```
+Zhiyan-Agent/                        ← 仓库根，单一 monorepo
+├── AGENTS.md                        ← 本文件（约束）
+├── README.md                        ← 快速上手
+├── .gitignore                       ← 大文件排除规则
+│
+├── zhiyan-ai/                       ← ① Python AI 服务
+│   ├── backend/
+│   │   ├── app/
+│   │   │   ├── api/                 ← FastAPI 路由
+│   │   │   ├── agent/               ← LangGraph 智能体
+│   │   │   ├── video/               ← 视频解析（多模态 + OCR/ASR）
+│   │   │   ├── rag/                 ← 检索（BM25 + 向量 + RRF）
+│   │   │   ├── memory/              ← 会话/画像/笔记持久化
+│   │   │   └── data/                ← 运行时数据（git 排除）
+│   │   ├── scripts/                 ← 运维与评估脚本
+│   │   └── eval_out/                ← 评估基线（部分排除）
+│   └── frontend/                    ← 演示页（只读）
+│
+└── digital-human/                   ← ② Java 宿主 + React 前端
+    ├── backend/                     ← Spring Boot 3（只做代理，零 AI 逻辑）
+    └── frontend/                    ← React 18 + TS + Vite
+```
+
+**禁止**：在仓库内再建 `.git` 目录（不要 `git init` 子目录）。
+
+---
+
+## 二、架构红线（不可违反）
+
+### 红线 1：Java 侧零 AI 逻辑
+
+| 允许 | 禁止 |
+|---|---|
+| 课程 UUID ↔ 标识映射 | 写检索逻辑 |
+| SSE 原样透传（逐块 flush） | 写 prompt / 调模型 |
+| 鉴权（JWT → X-User-Id） | 存知识点业务数据 |
+| 字段命名兼容（snake ↔ camel） | 实现 RAG / Agent |
+
+**判据**：如果改一个检索参数（如 top_k）需要动 Java 代码，说明违反。
+
+### 红线 2：AI 逻辑唯一实现在 `zhiyan-ai/`
+
+所有解析、检索、智能体、记忆逻辑**只在 Python 侧**。
+Java 重复实现任何一条，即为违规。
+
+### 红线 3：知识库 key = 平台课程 UUID
+
+- `video_courses.id`、`video_nodes.course_id`、Chroma metadata `course_id`
+- **全部使用 `ai_pp.courses.id`（UUID）**
+- `courses.code` 只是 URL 友好标识，**不参与知识库寻址**
+
+**判据**：任何用 `code` 或 slug 去查知识点的代码，即为违规。
+
+### 红线 4：解析失败不回退本地
+
+`PARSE_MODE=cloud` 时，云端失败**直接标 FAILED**，不自动降级到本地 OCR/ASR。
+
+**理由**：本地 ASR 在 CPU 上 319 秒，回退会把「失败」变成「慢 10 倍的成功」，掩盖真实问题。
+
+---
+
+## 三、大文件规则（GitHub 硬限制）
+
+### 绝对禁止提交
+
+| 类型 | 路径 | 体积 | 原因 |
+|---|---|---|---|
+| 本地模型 | `zhiyan-ai/backend/app/data/models/` | 4.5 GB | 可从 HuggingFace/ModelScope 重新下载 |
+| 虚拟环境 | `**/.venv/` | 2.5 GB | `uv pip install -r requirements.txt` 重建 |
+| 上传视频 | `zhiyan-ai/backend/app/data/uploads/` | 158 MB | 从原始素材重新上传 |
+| 解析产物 | `zhiyan-ai/backend/app/data/assets/` | 399 MB | 重新解析生成 |
+| 课程视频 | `digital-human/backend/videos/` | 192 MB | 单文件最大 87MB，接近 GitHub 100MB 红线 |
+| 前端依赖 | `**/node_modules/` | 201 MB | `npm install` 重建 |
+
+**判据**：`git ls-files | xargs ls -la | sort -k5 -n | tail` 中不应出现 >5MB 的文件。
+
+### 硬限制
+
+- **单文件 > 100MB：GitHub 直接拒绝推送**（不可绕过，需 LFS 或重写历史）
+- **仓库总量建议 < 1GB**（当前约 60MB，健康）
+
+### 自检命令
+
+```bash
+# 检查是否误提交大文件（>5MB）
+cd Zhiyan-Agent
+git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -20
+```
+
+---
+
+## 四、数据库规则
+
+### 两个数据库，不要混淆
+
+| 库 | 位置 | 存什么 | 谁管 |
+|---|---|---|---|
+| MySQL `ai_pp` | `localhost:3306` | 用户、课程、小节、解析任务 | Java 宿主 |
+| SQLite `zhiyan.db` | `zhiyan-ai/backend/app/data/` | 知识点、笔记、会话、画像 | Python 服务 |
+
+**禁止**：
+- ❌ 在 MySQL 里存知识点（`video_nodes` 属于 SQLite）
+- ❌ 在 SQLite 里存用户表（用户属于 MySQL）
+- ❌ 跨库 join（当前架构不支持，需要时走 API）
+
+### 表结构变更必须同步
+
+改表结构时，**三处都要改**：
+1. SQL 迁移脚本（`zhiyan-ai/backend/scripts/migrate_*.sql` 或 Java `db/migration/`）
+2. Java 实体（`digital-human/backend/src/main/java/.../model/`）
+3. Python 数据访问（`zhiyan-ai/backend/app/*/store.py`）
+
+**判据**：只改一处，会在联调时报 `Unknown column`。
+
+---
+
+## 五、解析防重复（三层闸门，不可绕过）
+
+对同一课程触发解析时，必须依次通过：
+
+| 层 | 机制 | 违规表现 |
+|---|---|---|
+| ① 数据层 | `course_sections.video_url` 全局唯一 | 一个视频绑两个课程 |
+| ② 任务层 | 同课程只能有一个 QUEUED/RUNNING（`PESSIMISTIC_WRITE`） | 并发两个解析互相覆盖 |
+| ③ 应用层 | 重解析须带 `expectedVersion`，不匹配返回 409 | 静默覆盖上一次结果 |
+
+**禁止**：直接调 `replace_nodes()` 而不经过 `ParseJobService`。
+
+---
+
+## 六、多模态解析规则
+
+### 模型与限制（实测值，2026-12-03）
+
+| 项 | 值 | 备注 |
+|---|---|---|
+| 可用模型 | `qwen3-vl-plus` | `qwen-vl-max` 返回 404 |
+| 单文件上限 | 100 MB / 1 小时 | DashScope 限制 |
+| 上传凭证有效期 | **5 分钟** | 上传后必须立刻分析 |
+| video_tokens | 6 分钟后封顶约 12 万 | **分段不省钱**，只会 4 倍浪费 |
+| 单课成本 | 约 ¥0.25 | 按 12 万 token 估算 |
+| 单课耗时 | 47 秒（无缓存）/ 0.06 秒（缓存命中） | 本地管线 420 秒 |
+
+### 禁止的优化
+
+- ❌ **调 fps**：实测无效，传了反而贵 5~7%
+- ❌ **分段省钱**：每段都要重付 12 万 token
+- ❌ **本地路径直接传**：DashScope 云端读不到，必须先走 `check_and_upload_local`
+
+### 必须的处理
+
+- ✅ 输出提示词要求**顶层数组**，不要 `{"nodes":[...]}`（后者易截断）
+- ✅ 时间轴兜底：首节点归零、末节点补到视频结尾
+- ✅ 结果缓存：键 = `sha256(文件) + sha256(提示词) + 模型名`
+
+---
+
+## 七、代码规范
+
+### Python
+
+- 类型标注：所有公开函数必须有参数与返回类型
+- 日志：用 `logging.getLogger("zhiyan.xxx")`，不用 `print`
+- 异常：捕获后必须**记录原因**，禁止空 `except: pass`
+- 中文注释：解释「为什么」，不解释「做什么」
+
+### Java
+
+- Java 8 语法（**不支持文本块、var、record**）
+- 异常：业务错误抛 `BusinessException(status, message)`
+- DTO：显式 `@JsonProperty("snake_case")`，不依赖全局 Jackson 配置
+- 日志：`@Slf4j`，占位符用 `{}`
+
+### 通用
+
+- 文件编码：**UTF-8 无 BOM**（BOM 会导致脚本静默失败）
+- 换行：LF（`.gitattributes` 约束）
+- 提交信息：`<type>: <中文描述>`，type ∈ feat/fix/docs/refactor/test/chore
+
+---
+
+## 八、提交前自检清单
+
+```bash
+# 1. 没有大文件
+git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -10
+
+# 2. 没有密钥
+git diff --cached | grep -iE "sk-|api[_-]?key|password|secret" || echo "OK"
+
+# 3. Python 语法
+cd zhiyan-ai/backend && python -m compileall -q app/
+
+# 4. Java 编译
+cd digital-human/backend && mvn -q compile -DskipTests
+
+# 5. 前端类型检查（如有改动）
+cd digital-human/frontend && npx tsc --noEmit
+```
+
+**全绿才允许提交。**
+
+---
+
+## 九、服务启动（本地开发）
+
+| 服务 | 端口 | 命令 | 目录 |
+|---|---|---|---|
+| Python AI 服务 | 8000 | `uvicorn app.main:app --port 8000` | `zhiyan-ai/backend` |
+| Spring Boot | 8081 | `mvn spring-boot:run` | `digital-human/backend` |
+| Vite 前端 | 5173 | `npm run dev` | `digital-human/frontend` |
+
+**代理顺序**（`vite.config.ts`）：`/api/assets` → `:8000` 必须排在 `/api` → `:8081` **之前**。
+
+**判据**：顺序错了，资产接口会 404 或 403。
+
+---
+
+## 十、环境变量（不进 git）
+
+`zhiyan-ai/backend/.env`：
+
+```ini
+# 本地 LLM 网关（OpenAI 兼容）
+LLM_BASE_URL=http://127.0.0.1:8326/v1
+LLM_API_KEY=
+LLM_MODEL=
+
+# 多模态（DashScope）
+DASHSCOPE_API_KEY=          # 必填，否则云端解析不可用
+DASHSCOPE_VL_MODEL=qwen3-vl-plus
+PARSE_MODE=cloud            # cloud | local
+```
+
+**禁止**：把 key 写进代码、文档、commit message。
+
+---
+
+## 十一、文档维护规则
+
+| 文档 | 位置 | 何时更新 |
+|---|---|---|
+| 本文件 | `AGENTS.md` | 架构红线变化时 |
+| 快速上手 | `README.md` | 启动方式变化时 |
+| 设计决策 | `zhiyan-ai/docs/NN-*.md` | 新增设计时，按序号递增 |
+| 实测数据 | 同上（如 `25-多模态实测报告.md`） | 每次实测后追加 |
+
+**禁止**：在根目录堆叠零散 md。文档统一放 `zhiyan-ai/docs/`。
+
+### 文档命名
+
+`NN-主题.md`，NN 从 01 递增，不重复、不跳号。
+
+---
+
+## 十二、当前已知缺口（诚实清单）
+
+| 缺口 | 影响 | 状态 |
+|---|---|---|
+| 后台上传视频接口未实现 | 后台无法传视频，只能用已有的 | 待做 |
+| 前台 `MyVideosPage` 未删 | 上传入口仍在前台 | 待做 |
+| `/api/admin/**` 只要求登录 | `users` 表无 role 字段 | 待加 role |
+| 逐字讲解原文丢失 | 云端只给要点，非逐字转写 | 已知取舍 |
+| 节点粒度偏粗 | answer_relevancy 0.621 | 待按小标题切分 |
+
+---
+
+## 附录：变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-03 | 建立 monorepo；确立十二条约束；多模态解析替代本地管线 |

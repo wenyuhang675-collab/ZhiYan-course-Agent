@@ -1,0 +1,34 @@
+# 统一换行符为 LF（Windows 协作时不产生 CRLF 噪音）
+* text=auto eol=lf
+
+# 明确文本类型
+*.py    text eol=lf
+*.java  text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.js    text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf
+*.sql   text eol=lf
+*.xml   text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+
+# 明确二进制类型（防止 git 尝试 diff/转换）
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.mp4   binary
+*.wav   binary
+*.onnx  binary
+*.pt    binary
+
+# GitHub 语言统计：把 docs 排除在代码统计外
+docs/** linguist-documentation

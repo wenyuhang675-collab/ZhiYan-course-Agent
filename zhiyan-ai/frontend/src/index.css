@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-300;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-slate-400;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .msg-prose {
+    @apply text-[15px] leading-[1.7];
+  }
+  .msg-prose p {
+    @apply mb-2.5;
+  }
+  .msg-prose p:last-child {
+    @apply mb-0;
+  }
+  .msg-prose ul,
+  .msg-prose ol {
+    @apply mb-2.5 ml-5 list-outside;
+  }
+  .msg-prose ul {
+    @apply list-disc;
+  }
+  .msg-prose ol {
+    @apply list-decimal;
+  }
+  .msg-prose li {
+    @apply mb-1;
+  }
+  .msg-prose h1,
+  .msg-prose h2,
+  .msg-prose h3,
+  .msg-prose h4 {
+    @apply mb-2 mt-3 font-semibold text-ink;
+  }
+  .msg-prose h1 {
+    @apply text-lg;
+  }
+  .msg-prose h2 {
+    @apply text-base;
+  }
+  .msg-prose h3,
+  .msg-prose h4 {
+    @apply text-[15px];
+  }
+  .msg-prose code {
+    @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[13px] text-rose-600;
+  }
+  .msg-prose pre {
+    @apply mb-2.5 overflow-x-auto rounded-xl bg-slate-900 p-3 text-[13px] leading-relaxed;
+  }
+  .msg-prose pre code {
+    @apply bg-transparent p-0 text-slate-100;
+  }
+  .msg-prose blockquote {
+    @apply mb-2.5 border-l-2 border-brand/40 pl-3 text-muted;
+  }
+  .msg-prose table {
+    @apply mb-2.5 w-full border-collapse text-sm;
+  }
+  .msg-prose th,
+  .msg-prose td {
+    @apply border border-slate-200 px-2.5 py-1.5 text-left align-top;
+  }
+  .msg-prose th {
+    @apply bg-slate-50 font-medium;
+  }
+  .msg-prose a {
+    @apply text-brand underline underline-offset-2;
+  }
+
+  .cite-chip {
+    @apply mx-0.5 inline-flex h-[18px] min-w-[18px] cursor-pointer items-center justify-center rounded bg-brand-soft px-1 align-super text-[11px] font-semibold leading-none text-brand transition hover:bg-brand hover:text-white;
+  }
+
+  .cite-chip-active {
+    @apply bg-brand text-white ring-2 ring-brand/30;
+  }
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.stream-cursor::after {
+  content: '▍';
+  @apply ml-0.5 inline-block text-brand;
+  animation: blink 1s step-end infinite;
+}

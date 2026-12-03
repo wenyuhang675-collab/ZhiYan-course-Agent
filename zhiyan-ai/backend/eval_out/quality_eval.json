@@ -1,0 +1,46 @@
+{
+ "structure": {
+  "mm_summary": 8,
+  "ocr_summary": 8,
+  "mm_visual": 7,
+  "ocr_visual": 0
+ },
+ "visual_relations": {
+  "mm_count": 7,
+  "ocr_count": 0
+ },
+ "timeline": {
+  "mm": {
+   "count": 8,
+   "first_start": 0.0,
+   "last_end": 1145.0,
+   "coverage": 1.001,
+   "gaps": [],
+   "overlaps": [],
+   "avg_duration": 142.2,
+   "min_duration": 14.0,
+   "max_duration": 307.0
+  },
+  "ocr": {
+   "count": 8,
+   "first_start": 0.0,
+   "last_end": 1144.133333,
+   "coverage": 1.0,
+   "gaps": [],
+   "overlaps": [],
+   "avg_duration": 143.0,
+   "min_duration": 6.0,
+   "max_duration": 474.0
+  }
+ },
+ "typos": {
+  "mm": 0,
+  "ocr": 0
+ },
+ "concept_coverage": {
+  "mm": 1.0,
+  "ocr": 1.0,
+  "mm_missing": [],
+  "ocr_missing": []
+ }
+}

@@ -1,0 +1,129 @@
+{
+ "n_single": 15,
+ "hit_at_1": 0.8,
+ "hit_at_3": 1.0,
+ "mrr": 0.9,
+ "cross_course_recall": 1.0,
+ "rows": [
+  {
+   "question": "死锁产生的四个必要条件是什么？",
+   "category": "single_hop",
+   "expect": "deadlock#4",
+   "rank": 1,
+   "first": "8959e440#4 死锁产生的必要条件",
+   "n_results": 5
+  },
+  {
+   "question": "死锁、饥饿、死循环有什么区别？",
+   "category": "single_hop",
+   "expect": "deadlock#3",
+   "rank": 1,
+   "first": "8959e440#3 死锁、饥饿、死循环的区别",
+   "n_results": 5
+  },
+  {
+   "question": "循环等待一定是死锁吗？",
+   "category": "reasoning",
+   "expect": "deadlock#4",
+   "rank": 2,
+   "first": "8959e440#7 知识回顾与重要考点",
+   "n_results": 5
+  },
+  {
+   "question": "什么是死锁？",
+   "category": "single_hop",
+   "expect": "deadlock#2",
+   "rank": 1,
+   "first": "8959e440#2 什么是死锁",
+   "n_results": 5
+  },
+  {
+   "question": "死锁有哪些处理策略？",
+   "category": "single_hop",
+   "expect": "deadlock#6",
+   "rank": 1,
+   "first": "8959e440#6 死锁的处理策略",
+   "n_results": 5
+  },
+  {
+   "question": "什么情况下会发生死锁？",
+   "category": "single_hop",
+   "expect": "deadlock#5",
+   "rank": 1,
+   "first": "8959e440#5 什么时候会发生死锁",
+   "n_results": 5
+  },
+  {
+   "question": "生产者-消费者问题中需要设置哪几个信号量？",
+   "category": "single_hop",
+   "expect": "producer-consumer#2",
+   "rank": 1,
+   "first": "6720d5d5#2 生产者-消费者问题的PV操作与信",
+   "n_results": 5
+  },
+  {
+   "question": "生产者-消费者问题中 PV 操作的顺序能不能改变？",
+   "category": "reasoning",
+   "expect": "producer-consumer#4",
+   "rank": 1,
+   "first": "6720d5d5#4 能否改变相邻P、V操作的顺序？—",
+   "n_results": 5
+  },
+  {
+   "question": "生产者-消费者问题的解题思路是什么？",
+   "category": "single_hop",
+   "expect": "producer-consumer#5",
+   "rank": 2,
+   "first": "6720d5d5#0 生产者消费者问题",
+   "n_results": 5
+  },
+  {
+   "question": "生产者-消费者问题中的缓冲区是什么？有什么约束？",
+   "category": "single_hop",
+   "expect": "producer-consumer#1",
+   "rank": 1,
+   "first": "6720d5d5#1 问题描述：生产者-消费者问题",
+   "n_results": 5
+  },
+  {
+   "question": "死锁的银行家算法具体怎么实现？",
+   "category": "partial",
+   "expect": "deadlock#6",
+   "rank": 1,
+   "first": "8959e440#6 死锁的处理策略",
+   "n_results": 5
+  },
+  {
+   "question": "什么是不剥夺条件？",
+   "category": "single_hop",
+   "expect": "deadlock#4",
+   "rank": 1,
+   "first": "8959e440#4 死锁产生的必要条件",
+   "n_results": 5
+  },
+  {
+   "question": "什么是饥饿？举个例子。",
+   "category": "single_hop",
+   "expect": "deadlock#3",
+   "rank": 1,
+   "first": "8959e440#3 死锁、饥饿、死循环的区别",
+   "n_results": 5
+  },
+  {
+   "question": "为什么说死循环不是操作系统要解决的问题？",
+   "category": "reasoning",
+   "expect": "deadlock#3",
+   "rank": 1,
+   "first": "8959e440#3 死锁、饥饿、死循环的区别",
+   "n_results": 5
+  },
+  {
+   "question": "如果缓冲区大小为 1，生产者-消费者问题还需要互斥信号量吗？",
+   "category": "reasoning",
+   "expect": "producer-consumer#1",
+   "rank": 2,
+   "first": "6720d5d5#0 生产者消费者问题",
+   "n_results": 5
+  }
+ ]
+}
