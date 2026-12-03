@@ -1,0 +1,94 @@
+/**
+ * 后台 API 封装。
+ *
+ * 与 backend-java 的 AdminCourseGroupController / AdminCourseController /
+ * AdminParseController 一一对应。
+ */
+import { http } from "./http";
+import type {
+  AdminCourse,
+  CourseGroup,
+  JobStats,
+  PageResult,
+  ParseJobDetail,
+} from "../types";
+
+// ---------------------------------------------------------------- 大课程
+
+export const groupApi = {
+  list: () => http.get<CourseGroup[]>("/api/admin/groups"),
+  get: (id: string) => http.get<CourseGroup>(`/api/admin/groups/${id}`),
+  create: (body: { title: string; description?: string; sort_order?: number }) =>
+    http.post<CourseGroup>("/api/admin/groups", body),
+  update: (
+    id: string,
+    body: { title: string; description?: string; sort_order?: number }
+  ) => http.put<CourseGroup>(`/api/admin/groups/${id}`, body),
+  remove: (id: string) => http.del<void>(`/api/admin/groups/${id}`),
+};
+
+// ---------------------------------------------------------------- 课程
+
+export const courseApi = {
+  list: (groupId?: string) =>
+    http.get<AdminCourse[]>(
+      groupId ? `/api/admin/courses?groupId=${groupId}` : "/api/admin/courses"
+    ),
+  get: (id: string) => http.get<AdminCourse>(`/api/admin/courses/${id}`),
+  create: (body: {
+    title: string;
+    group_id?: string;
+    code?: string;
+    description?: string;
+    teacher?: string;
+    category?: string;
+  }) => http.post<AdminCourse>("/api/admin/courses", body),
+  update: (id: string, body: Record<string, unknown>) =>
+    http.put<AdminCourse>(`/api/admin/courses/${id}`, body),
+  remove: (id: string) => http.del<void>(`/api/admin/courses/${id}`),
+  /** 绑定视频到小节（视频 URL 全局唯一） */
+  bindVideo: (courseId: string, sectionId: string, videoUrl: string, duration = 0) =>
+    http.post<void>(
+      `/api/admin/courses/${courseId}/sections/${sectionId}/video`,
+      { videoUrl, duration }
+    ),
+};
+
+// ---------------------------------------------------------------- 解析
+
+export const parseApi = {
+  /**
+   * 触发解析。
+   *
+   * 会被三道闸门拦截（返回 409）：
+   *  1. 该课程已有任务在跑
+   *  2. 视频已解析过且未 force
+   *  3. expectedVersion 与当前版本不符
+   */
+  start: (
+    courseId: string,
+    body: { force?: boolean; expectedVersion?: number; sectionId?: string }
+  ) => http.post<{ jobId: string; status: string; version: number; message: string }>(
+    `/api/admin/courses/${courseId}/parse`,
+    body
+  ),
+
+  job: (jobId: string) => http.get<ParseJobDetail>(`/api/admin/jobs/${jobId}`),
+  cancel: (jobId: string) =>
+    http.post<ParseJobDetail>(`/api/admin/jobs/${jobId}/cancel`),
+  list: (page = 0, size = 20, status?: string) => {
+    const q = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) q.set("status", status);
+    return http.get<PageResult<ParseJobDetail>>(`/api/admin/jobs?${q}`);
+  },
+  stats: () => http.get<JobStats>("/api/admin/jobs/stats"),
+};
+
+// ---------------------------------------------------------------- 认证
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    http.post<{ token: string }>("/api/auth/login", { email, password }),
+  register: (email: string, password: string, nickname?: string) =>
+    http.post<{ token: string }>("/api/auth/register", { email, password, nickname }),
+};

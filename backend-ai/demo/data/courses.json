@@ -1,0 +1,24 @@
+{
+ "courses": [
+  {
+   "slug": "deadlock",
+   "title": "2.4.1 死锁的概念",
+   "course": "操作系统",
+   "note": "概念辨析型：16 页 PPT，含歌词类比与哲学家进餐图示",
+   "source": "[039]--2.4.1 死锁的概念.mp4",
+   "duration": 1022.44,
+   "node_count": 8,
+   "video_exists": true
+  },
+  {
+   "slug": "producer-consumer",
+   "title": "2.3.5 生产者-消费者问题",
+   "course": "操作系统",
+   "note": "推演型：含 P/V 操作代码与缓冲区图示",
+   "source": "[034]--2.3.5_1_1 生产者-消费者问题.mp4",
+   "duration": 970.6,
+   "node_count": 6,
+   "video_exists": true
+  }
+ ]
+}

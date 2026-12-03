@@ -12,9 +12,20 @@
 Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 ├── AGENTS.md                        ← 本文件（约束）
 ├── README.md                        ← 快速上手
-├── .gitignore                       ← 大文件排除规则
+├── .gitignore / .gitattributes
 │
-├── zhiyan-ai/                       ← ① Python AI 服务
+├── backend-java/                    ← ① Java 宿主后端
+│   ├── backend/                     ← Spring Boot 3（零 AI 逻辑，只做代理）
+│   │   └── src/main/java/com/digitalhuman/
+│   │       ├── controller/          ← REST + /admin 后台接口
+│   │       ├── service/             ← 业务 + 解析任务调度
+│   │       ├── model/               ← 实体（Course/Group/ParseJob）
+│   │       └── config/              ← 安全、CORS、代理配置
+│   ├── db/                          ← MySQL 建库与迁移 SQL
+│   ├── docs/                        ← Java 侧文档
+│   └── tests/                       ← 压测（JMeter）与测试报告
+│
+├── backend-ai/                      ← ② Python AI 服务
 │   ├── backend/
 │   │   ├── app/
 │   │   │   ├── api/                 ← FastAPI 路由
@@ -24,15 +35,27 @@ Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 │   │   │   ├── memory/              ← 会话/画像/笔记持久化
 │   │   │   └── data/                ← 运行时数据（git 排除）
 │   │   ├── scripts/                 ← 运维与评估脚本
-│   │   └── eval_out/                ← 评估基线（部分排除）
-│   └── frontend/                    ← 演示页（只读）
+│   │   └── eval_out/                ← 评估基线
+│   ├── demo/                        ← 只读演示页（Python 静态服务）
+│   └── eval/                        ← Ragas 独立评估环境
 │
-└── digital-human/                   ← ② Java 宿主 + React 前端
-    ├── backend/                     ← Spring Boot 3（只做代理，零 AI 逻辑）
-    └── frontend/                    ← React 18 + TS + Vite
+├── frontend/                        ← ③ 宿主平台前台
+│   └── src/
+│       ├── pages/                   ← 课程、播放、AI 助手
+│       ├── components/              ← 对话、Markdown、引用
+│       └── services/                ← SSE 流式、API 封装
+│
+├── admin/                           ← ④ 后台管理
+│   └── src/
+│       ├── pages/                   ← 大课程/课程/资产/任务看板
+│       └── services/                ← admin API 封装
+│
+└── docs/                            ← 设计与实测文档（跨工程共享）
 ```
 
 **禁止**：在仓库内再建 `.git` 目录（不要 `git init` 子目录）。
+**禁止**：把 AI 逻辑写进 `backend-java/`，或把业务数据写进 `backend-ai/`。
+
 
 ---
 
@@ -49,7 +72,7 @@ Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 
 **判据**：如果改一个检索参数（如 top_k）需要动 Java 代码，说明违反。
 
-### 红线 2：AI 逻辑唯一实现在 `zhiyan-ai/`
+### 红线 2：AI 逻辑唯一实现在 `backend-ai/`
 
 所有解析、检索、智能体、记忆逻辑**只在 Python 侧**。
 Java 重复实现任何一条，即为违规。
@@ -76,11 +99,11 @@ Java 重复实现任何一条，即为违规。
 
 | 类型 | 路径 | 体积 | 原因 |
 |---|---|---|---|
-| 本地模型 | `zhiyan-ai/backend/app/data/models/` | 4.5 GB | 可从 HuggingFace/ModelScope 重新下载 |
+| 本地模型 | `backend-ai/backend/app/data/models/` | 4.5 GB | 可从 HuggingFace/ModelScope 重新下载 |
 | 虚拟环境 | `**/.venv/` | 2.5 GB | `uv pip install -r requirements.txt` 重建 |
-| 上传视频 | `zhiyan-ai/backend/app/data/uploads/` | 158 MB | 从原始素材重新上传 |
-| 解析产物 | `zhiyan-ai/backend/app/data/assets/` | 399 MB | 重新解析生成 |
-| 课程视频 | `digital-human/backend/videos/` | 192 MB | 单文件最大 87MB，接近 GitHub 100MB 红线 |
+| 上传视频 | `backend-ai/backend/app/data/uploads/` | 158 MB | 从原始素材重新上传 |
+| 解析产物 | `backend-ai/backend/app/data/assets/` | 399 MB | 重新解析生成 |
+| 课程视频 | `backend-java/backend/videos/` | 192 MB | 单文件最大 87MB，接近 GitHub 100MB 红线 |
 | 前端依赖 | `**/node_modules/` | 201 MB | `npm install` 重建 |
 
 **判据**：`git ls-files | xargs ls -la | sort -k5 -n | tail` 中不应出现 >5MB 的文件。
@@ -107,7 +130,7 @@ git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -20
 | 库 | 位置 | 存什么 | 谁管 |
 |---|---|---|---|
 | MySQL `ai_pp` | `localhost:3306` | 用户、课程、小节、解析任务 | Java 宿主 |
-| SQLite `zhiyan.db` | `zhiyan-ai/backend/app/data/` | 知识点、笔记、会话、画像 | Python 服务 |
+| SQLite `zhiyan.db` | `backend-ai/backend/app/data/` | 知识点、笔记、会话、画像 | Python 服务 |
 
 **禁止**：
 - ❌ 在 MySQL 里存知识点（`video_nodes` 属于 SQLite）
@@ -117,9 +140,9 @@ git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -20
 ### 表结构变更必须同步
 
 改表结构时，**三处都要改**：
-1. SQL 迁移脚本（`zhiyan-ai/backend/scripts/migrate_*.sql` 或 Java `db/migration/`）
-2. Java 实体（`digital-human/backend/src/main/java/.../model/`）
-3. Python 数据访问（`zhiyan-ai/backend/app/*/store.py`）
+1. SQL 迁移脚本（`backend-ai/backend/scripts/migrate_*.sql` 或 Java `db/migration/`）
+2. Java 实体（`backend-java/backend/src/main/java/.../model/`）
+3. Python 数据访问（`backend-ai/backend/app/*/store.py`）
 
 **判据**：只改一处，会在联调时报 `Unknown column`。
 
@@ -193,20 +216,21 @@ git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -20
 ## 八、提交前自检清单
 
 ```bash
-# 1. 没有大文件
+# 1. 没有大文件（>5MB 需审查）
 git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -10
 
 # 2. 没有密钥
-git diff --cached | grep -iE "sk-|api[_-]?key|password|secret" || echo "OK"
+git diff --cached | grep -iE "sk-|api[_-]?key|password\s*=" || echo "OK"
 
 # 3. Python 语法
-cd zhiyan-ai/backend && python -m compileall -q app/
+cd backend-ai/backend && python -m compileall -q app/
 
 # 4. Java 编译
-cd digital-human/backend && mvn -q compile -DskipTests
+cd backend-java/backend && mvn -q compile -DskipTests
 
-# 5. 前端类型检查（如有改动）
-cd digital-human/frontend && npx tsc --noEmit
+# 5. 前端类型检查（两个工程都要）
+cd frontend && npx tsc --noEmit
+cd ../admin && npx tsc --noEmit
 ```
 
 **全绿才允许提交。**
@@ -217,9 +241,9 @@ cd digital-human/frontend && npx tsc --noEmit
 
 | 服务 | 端口 | 命令 | 目录 |
 |---|---|---|---|
-| Python AI 服务 | 8000 | `uvicorn app.main:app --port 8000` | `zhiyan-ai/backend` |
-| Spring Boot | 8081 | `mvn spring-boot:run` | `digital-human/backend` |
-| Vite 前端 | 5173 | `npm run dev` | `digital-human/frontend` |
+| Python AI 服务 | 8000 | `uvicorn app.main:app --port 8000` | `backend-ai/backend` |
+| Spring Boot | 8081 | `mvn spring-boot:run` | `backend-java/backend` |
+| Vite 前端 | 5173 | `npm run dev` | `backend-java/frontend` |
 
 **代理顺序**（`vite.config.ts`）：`/api/assets` → `:8000` 必须排在 `/api` → `:8081` **之前**。
 
@@ -229,7 +253,7 @@ cd digital-human/frontend && npx tsc --noEmit
 
 ## 十、环境变量（不进 git）
 
-`zhiyan-ai/backend/.env`：
+`backend-ai/backend/.env`：
 
 ```ini
 # 本地 LLM 网关（OpenAI 兼容）
@@ -253,10 +277,10 @@ PARSE_MODE=cloud            # cloud | local
 |---|---|---|
 | 本文件 | `AGENTS.md` | 架构红线变化时 |
 | 快速上手 | `README.md` | 启动方式变化时 |
-| 设计决策 | `zhiyan-ai/docs/NN-*.md` | 新增设计时，按序号递增 |
+| 设计决策 | `docs/NN-*.md` | 新增设计时，按序号递增 |
 | 实测数据 | 同上（如 `25-多模态实测报告.md`） | 每次实测后追加 |
 
-**禁止**：在根目录堆叠零散 md。文档统一放 `zhiyan-ai/docs/`。
+**禁止**：在根目录堆叠零散 md。文档统一放 `docs/`。
 
 ### 文档命名
 

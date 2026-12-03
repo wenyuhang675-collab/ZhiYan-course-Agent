@@ -37,14 +37,12 @@ Spring Boot 代理（JWT → X-User-Id）→ React 前端
 
 ```
 Zhiyan-Agent/
-├── AGENTS.md          ← 约束文档（改动前必读）
-├── docs/              ← 设计、实测、复盘（29 篇）
-├── zhiyan-ai/         ← Python AI 服务
-│   ├── backend/       ← FastAPI + LangGraph + Chroma
-│   └── frontend/      ← 只读演示页
-└── digital-human/     ← Java 宿主 + React
-    ├── backend/       ← Spring Boot 3（零 AI 逻辑，只做代理）
-    └── frontend/      ← React 18 + TS + Vite
+├── AGENTS.md       ← 约束文档（改动前必读）
+├── docs/           ← 设计、实测、复盘（29 篇）
+├── backend-java/   ← Spring Boot 3（零 AI 逻辑，只做代理）
+├── backend-ai/     ← Python AI 服务（FastAPI + LangGraph + 多模态）
+├── frontend/       ← 宿主平台前台（React 18 + TS + Vite）
+└── admin/          ← 后台管理（React 18 + TS + Vite）
 ```
 
 ---
@@ -54,7 +52,7 @@ Zhiyan-Agent/
 ### 1. Python AI 服务（8000）
 
 ```bash
-cd zhiyan-ai/backend
+cd backend-ai/backend
 
 # 首次：建虚拟环境
 python -m venv .venv
@@ -74,19 +72,29 @@ cp .env.example .env
 ### 2. Spring Boot（8081）
 
 ```bash
-cd digital-human/backend
+cd backend-java/backend
 mvn spring-boot:run
 ```
 
-### 3. React 前端（5173）
+### 3. 前台（5173）
 
 ```bash
-cd digital-human/frontend
+cd frontend
 npm install
 npm run dev
 ```
 
 访问 http://127.0.0.1:5173
+
+### 4. 后台管理（5174）
+
+```bash
+cd admin
+npm install
+npm run dev
+```
+
+访问 http://127.0.0.1:5174
 
 > **代理顺序很关键**：`vite.config.ts` 里 `/api/assets` → `:8000`
 > 必须排在 `/api` → `:8081` 之前，否则资产接口 404。
@@ -109,7 +117,7 @@ npm run dev
 ## 五、验证与评估
 
 ```bash
-cd zhiyan-ai/backend
+cd backend-ai/backend
 
 # 检索层（纯代码判定，秒级，免费）
 python scripts/eval/eval_retrieval.py
