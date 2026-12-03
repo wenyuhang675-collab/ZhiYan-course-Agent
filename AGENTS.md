@@ -199,10 +199,29 @@ git ls-files -z | xargs -0 du -h 2>/dev/null | sort -rh | head -20
 
 ### Java
 
-- Java 8 语法（**不支持文本块、var、record**）
+- **Java 17**（pom 里 `java.version=17`，`maven-compiler-plugin` 用 `release 17`）
 - 异常：业务错误抛 `BusinessException(status, message)`
 - DTO：显式 `@JsonProperty("snake_case")`，不依赖全局 Jackson 配置
 - 日志：`@Slf4j`，占位符用 `{}`
+
+#### ⚠️ 构建配置红线（2026-12-03 踩过的坑）
+
+`pom.xml` **必须继承 `spring-boot-starter-parent`**，否则 `<java.version>`
+属性完全不生效，`maven-compiler-plugin` 会退回默认的 **Java 8**。
+
+判据：编译后检查 class 文件版本
+
+```bash
+# Java 17 应该是 major=61，Java 8 是 52
+# 用 PowerShell
+$b = [System.IO.File]::ReadAllBytes("target/classes/com/digitalhuman/DigitalHumanApplication.class")
+$b[6]*256 + $b[7]     # 61 = Java 17
+```
+
+或者看编译日志里有没有 `javac [debug release 17]`。
+
+**曾经的症状**：写 `switch` 表达式报「-source 8 中不支持 switch 表达式」，
+以为是代码问题，实际是 pom 配置问题。
 
 ### 通用
 

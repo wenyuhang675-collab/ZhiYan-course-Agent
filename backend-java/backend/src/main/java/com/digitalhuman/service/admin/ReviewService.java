@@ -172,18 +172,12 @@ public class ReviewService {
         if (status == null) {
             return "未知";
         }
-        if (CourseEntity.REVIEW_PENDING.equals(status)) {
-            return "待审核";
-        }
-        if (CourseEntity.REVIEW_APPROVED.equals(status)) {
-            return "已通过";
-        }
-        if (CourseEntity.REVIEW_REJECTED.equals(status)) {
-            return "已驳回";
-        }
-        if (CourseEntity.REVIEW_OFFLINE.equals(status)) {
-            return "已下架";
-        }
-        return status;
+        return switch (status) {
+            case CourseEntity.REVIEW_PENDING -> "待审核";
+            case CourseEntity.REVIEW_APPROVED -> "已通过";
+            case CourseEntity.REVIEW_REJECTED -> "已驳回";
+            case CourseEntity.REVIEW_OFFLINE -> "已下架";
+            default -> status;
+        };
     }
 }
