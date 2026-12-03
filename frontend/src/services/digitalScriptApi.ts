@@ -1,5 +1,5 @@
 /**
- * 数字人脚本接口：负责从后端获取课程对应的 AI 讲解脚本。
+ * 讲解脚本接口：负责从后端获取课程对应的 AI 讲解脚本。
  */
 import { apiSlice } from "./apiSlice";
 
@@ -17,7 +17,7 @@ const mapDigitalScript = (row: any): DigitalScriptDto => ({
   courseId: row.courseId ?? row.course_id ?? "",
   timestamp: typeof row.timestamp === "number" ? row.timestamp : Number(row.timestamp ?? 0),
   message: row.message ?? row.content ?? "",
-  speaker: row.speaker ?? row.voice ?? "数字人",
+  speaker: row.speaker ?? row.voice ?? "讲师",
   source: row.source ?? undefined
 });
 

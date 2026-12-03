@@ -4,11 +4,18 @@ import Footer from "../shared/Footer";
 
 const MainLayout = () => {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      {/* 跳到主内容：键盘/屏幕阅读器用户不必逐个 Tab 过导航 */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-foreground"
+      >
+        跳到主要内容
+      </a>
       <Navbar />
-      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10">
-        <div className="mx-auto w-full max-w-6xl space-y-8">
-        <Outlet />
+      <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div className="mx-auto w-full max-w-6xl">
+          <Outlet />
         </div>
       </main>
       <Footer />
@@ -17,4 +24,3 @@ const MainLayout = () => {
 };
 
 export default MainLayout;
-

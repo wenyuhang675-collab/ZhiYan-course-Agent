@@ -2,21 +2,137 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   设计令牌 —— docs/31-前端优化设计规范.md §2 / §4 / §5
+
+   取值来源：规范 §2 的十六进制色值。
+   实现方式：以「RGB 通道三元组」为唯一事实源（--color-*-rgb），
+   Tailwind 通过 rgb(var(--x-rgb) / <alpha-value>) 支持 /30 这类透明度，
+   同时导出 rgb() 形式的 --color-* 供本文件与内联样式使用。
+
+   为什么要绕这一层：Tailwind 无法给 var() 包裹的十六进制色加透明度，
+   直接写 bg-destructive/30 会**静默不生成样式**，只有在构建产物里才能发现。
+   ============================================================ */
 @layer base {
   :root {
+    /* 主色：中性灰（结构、边框、次要文字） */
+    --color-primary-rgb: 71 85 105; /* #475569 */
+    --color-on-primary-rgb: 255 255 255; /* #FFFFFF */
+    --color-secondary-rgb: 100 116 139; /* #64748B */
+    --color-on-secondary-rgb: 255 255 255; /* #FFFFFF */
+
+    /* 强调色：蓝色（主按钮、链接、焦点） */
+    --color-accent-rgb: 37 99 235; /* #2563EB */
+    --color-on-accent-rgb: 255 255 255; /* #FFFFFF */
+    --color-accent-hover-rgb: 29 78 216; /* #1D4ED8 */
+    --color-accent-soft-rgb: 239 246 255; /* #EFF6FF */
+
+    /* 背景层 */
+    --color-background-rgb: 248 250 252; /* #F8FAFC */
+    --color-foreground-rgb: 30 41 59; /* #1E293B */
+    --color-card-rgb: 255 255 255; /* #FFFFFF */
+    --color-card-foreground-rgb: 30 41 59; /* #1E293B */
+
+    /* 辅助 */
+    --color-muted-rgb: 234 239 243; /* #EAEFF3 */
+    --color-muted-foreground-rgb: 71 85 105; /* #475569 */
+    --color-border-rgb: 226 232 240; /* #E2E8F0 */
+
+    /* 语义色 */
+    --color-destructive-rgb: 220 38 38; /* #DC2626 */
+    --color-on-destructive-rgb: 255 255 255; /* #FFFFFF */
+    --color-success-rgb: 22 163 74; /* #16A34A */
+    --color-success-soft-rgb: 240 253 244; /* #F0FDF4 */
+    --color-warning-rgb: 217 119 6; /* #D97706 */
+    --color-warning-soft-rgb: 255 251 235; /* #FFFBEB */
+    --color-info-rgb: 37 99 235; /* #2563EB */
+
+    /* 焦点环 */
+    --color-ring-rgb: 37 99 235; /* #2563EB */
+
+    /* 供 CSS 直接引用的 rgb() 别名 */
+    --color-primary: rgb(var(--color-primary-rgb));
+    --color-on-primary: rgb(var(--color-on-primary-rgb));
+    --color-secondary: rgb(var(--color-secondary-rgb));
+    --color-accent: rgb(var(--color-accent-rgb));
+    --color-on-accent: rgb(var(--color-on-accent-rgb));
+    --color-accent-hover: rgb(var(--color-accent-hover-rgb));
+    --color-accent-soft: rgb(var(--color-accent-soft-rgb));
+    --color-background: rgb(var(--color-background-rgb));
+    --color-foreground: rgb(var(--color-foreground-rgb));
+    --color-card: rgb(var(--color-card-rgb));
+    --color-card-foreground: rgb(var(--color-card-foreground-rgb));
+    --color-muted: rgb(var(--color-muted-rgb));
+    --color-muted-foreground: rgb(var(--color-muted-foreground-rgb));
+    --color-border: rgb(var(--color-border-rgb));
+    --color-destructive: rgb(var(--color-destructive-rgb));
+    --color-success: rgb(var(--color-success-rgb));
+    --color-warning: rgb(var(--color-warning-rgb));
+    --color-ring: rgb(var(--color-ring-rgb));
+
+    /* 间距（8px 基准，§4） */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* 动效（§5） */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --duration-fast: 150ms;
+    --duration-base: 250ms;
+    --duration-slow: 400ms;
+
     color-scheme: light;
-    background-color: #f8fafc;
-    color: #0f172a;
+  }
+
+  /* 暗色模式（规范标注可选，前台先跟随系统） */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background-rgb: 15 23 42; /* #0F172A */
+      --color-foreground-rgb: 226 232 240; /* #E2E8F0 */
+      --color-card-rgb: 30 41 59; /* #1E293B */
+      --color-card-foreground-rgb: 226 232 240; /* #E2E8F0 */
+      --color-border-rgb: 51 65 85; /* #334155 */
+      --color-muted-rgb: 51 65 85; /* #334155 */
+      --color-muted-foreground-rgb: 203 213 225; /* #CBD5E1 */
+      --color-accent-soft-rgb: 30 58 138; /* #1E3A8A */
+      --color-success-soft-rgb: 5 46 22; /* #052E16 */
+      --color-warning-soft-rgb: 61 42 5; /* #3D2A05 */
+      color-scheme: dark;
+    }
   }
 
   * {
     box-sizing: border-box;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     margin: 0;
     font-family: theme("fontFamily.sans");
-    background-color: #f8fafc;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 标题行高 1.25（§3） */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    line-height: 1.25;
+    margin: 0;
   }
 
   a {
@@ -25,6 +141,70 @@
 
   img {
     display: block;
+    max-width: 100%;
+  }
+
+  /* 焦点可见（§5/§6）：禁止 outline:none 无替代 */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* ============================================================
+   降低动效偏好（§5 必须处理）
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   骨架屏（§8.2）：保留布局高度，避免 CLS
+   ============================================================ */
+@layer components {
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-muted);
+    border-radius: 0.5rem;
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgb(var(--color-secondary-rgb) / 0.25),
+      transparent
+    );
+    animation: skeleton-shimmer 1.6s var(--ease-in-out) infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -36,7 +216,7 @@
 .md-body {
   font-size: 0.875rem; /* 14px */
   line-height: 1.7;
-  color: #334155;
+  color: var(--color-foreground);
   word-break: break-word;
 }
 
@@ -51,12 +231,12 @@
 
 .md-body strong {
   font-weight: 600;
-  color: #1e293b;
+  color: var(--color-foreground);
 }
 
 .md-body em {
   font-style: italic;
-  color: #475569;
+  color: var(--color-muted-foreground);
 }
 
 /* 标题：气泡内降级处理，保持层级但不喧宾夺主 */
@@ -67,7 +247,7 @@
 .md-body h5 {
   margin: 0.9em 0 0.35em;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--color-foreground);
   line-height: 1.35;
 }
 
@@ -80,7 +260,7 @@
 .md-body h2 {
   font-size: 0.95rem;
   padding-bottom: 0.25em;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .md-body h3 {
@@ -89,12 +269,12 @@
 
 .md-body h4 {
   font-size: 0.875rem;
-  color: #334155;
+  color: var(--color-foreground);
 }
 
 .md-body h5 {
   font-size: 0.85rem;
-  color: #475569;
+  color: var(--color-muted-foreground);
 }
 
 /* 列表：左侧缩进适中，序号/圆点对齐 */
@@ -135,7 +315,7 @@
 
 .md-body th,
 .md-body td {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   padding: 0.35em 0.6em;
   text-align: left;
   vertical-align: top;
@@ -144,9 +324,7 @@
   word-break: break-word;
 }
 
-/* 多列表格在窄气泡里会挤成竖条：给单元格一个最小宽度 + 外层横向滚动。
-   宁可让用户滑动查看，也不要把文字压成一行一个词。
-   注：用 min-width 而非 :has()，:has() 在部分环境不支持。 */
+/* 多列表格在窄气泡里会挤成竖条：给单元格一个最小宽度 + 外层横向滚动。 */
 .md-body > table {
   display: block;
   overflow-x: auto;
@@ -158,22 +336,22 @@
 }
 
 .md-body th {
-  background: #f1f5f9;
+  background: var(--color-muted);
   font-weight: 600;
-  color: #334155;
+  color: var(--color-foreground);
 }
 
 .md-body tr:nth-child(even) td {
-  background: #fafbfc;
+  background: rgb(var(--color-muted-rgb) / 0.4);
 }
 
 /* 引用块 */
 .md-body blockquote {
   margin: 0.5em 0;
   padding: 0.4em 0.8em;
-  border-left: 3px solid #bfdbfe;
-  background: #f0f7ff;
-  color: #475569;
+  border-left: 3px solid var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-muted-foreground);
   border-radius: 0 0.35em 0.35em 0;
 }
 
@@ -185,36 +363,37 @@
 .md-body hr {
   margin: 0.8em 0;
   border: none;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--color-border);
 }
 
 /* 链接 */
 .md-body a {
-  color: #2563eb;
+  color: var(--color-accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .md-body a:hover {
-  color: #1d4ed8;
+  color: var(--color-accent-hover);
 }
 
 /* ---- 代码 ---- */
 .md-inline-code {
-  background: #f1f5f9;
-  color: #be123c;
+  background: var(--color-muted);
+  color: var(--color-destructive);
   padding: 0.1em 0.35em;
   border-radius: 0.25rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.84em;
 }
 
+/* 代码块固定深色底（与主题无关），保证语法阅读对比度 */
 .md-code {
   margin: 0.55em 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   overflow: hidden;
-  background: #0f172a;
+  background: rgb(15 23 42);
 }
 
 .md-code-head {
@@ -222,25 +401,26 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.25rem 0.6rem;
-  background: #1e293b;
+  background: rgb(30 41 59);
   font-size: 0.68rem;
-  color: #94a3b8;
+  color: rgb(148 163 184);
 }
 
 .md-code-head button {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: rgb(148 163 184);
   cursor: pointer;
   font-size: 0.68rem;
   padding: 0.1rem 0.35rem;
   border-radius: 0.25rem;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .md-code-head button:hover {
-  color: #e2e8f0;
-  background: #334155;
+  color: rgb(226 232 240);
+  background: rgb(51 65 85);
 }
 
 .md-code pre {
@@ -250,7 +430,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.78rem;
   line-height: 1.6;
-  color: #e2e8f0;
+  color: rgb(226 232 240);
   white-space: pre;
 }
 
@@ -267,29 +447,29 @@
   height: 1.05em;
   margin: 0 0.1em;
   padding: 0 0.2em;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--color-accent);
   border-radius: 0.25rem;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   font-size: 0.72em;
   font-weight: 600;
   line-height: 1;
   vertical-align: super;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
 }
 
 .md-cite:hover {
-  background: #2563eb;
-  color: #fff;
-  border-color: #2563eb;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 /* ---- 流式光标 ---- */
 .md-cursor {
   display: inline-block;
   margin-left: 1px;
-  color: #3b82f6;
+  color: var(--color-accent);
   animation: md-blink 1s step-end infinite;
 }
 
@@ -304,60 +484,57 @@
 }
 
 /* ============================================================
-   用户气泡里的 Markdown（白字背景，需要反向配色）
+   用户气泡里的 Markdown（强调色背景，需要反向配色）
    ============================================================ */
 .md-body-user {
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .md-body-user strong {
-  color: #fff;
+  color: var(--color-on-accent);
   font-weight: 600;
 }
 
 .md-body-user em {
-  color: #dbeafe;
+  color: var(--color-on-accent);
+  opacity: 0.9;
 }
 
 .md-body-user a {
-  color: #fff;
+  color: var(--color-on-accent);
   text-decoration: underline;
 }
 
 .md-body-user .md-inline-code {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
+  background: rgb(var(--color-on-accent-rgb) / 0.18);
+  color: var(--color-on-accent);
 }
 
 .md-body-user .md-cite {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #fff;
+  background: rgb(var(--color-on-accent-rgb) / 0.18);
+  border-color: rgb(var(--color-on-accent-rgb) / 0.35);
+  color: var(--color-on-accent);
 }
 
 .md-body-user .md-cite:hover {
-  background: #fff;
-  color: #2563eb;
+  background: var(--color-on-accent);
+  color: var(--color-accent);
 }
 
 .md-body-user blockquote {
-  background: rgba(255, 255, 255, 0.1);
-  border-left-color: rgba(255, 255, 255, 0.4);
-  color: #eff6ff;
+  background: rgb(var(--color-on-accent-rgb) / 0.1);
+  border-left-color: rgb(var(--color-on-accent-rgb) / 0.4);
+  color: var(--color-on-accent);
 }
 
 .md-body-user table th {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
+  background: rgb(var(--color-on-accent-rgb) / 0.15);
+  color: var(--color-on-accent);
 }
 
 .md-body-user th,
 .md-body-user td {
-  border-color: rgba(255, 255, 255, 0.25);
-}
-
-.md-body-user tr:nth-child(even) td {
-  background: rgba(255, 255, 255, 0.06);
+  border-color: rgb(var(--color-on-accent-rgb) / 0.25);
 }
 
 @layer utilities {

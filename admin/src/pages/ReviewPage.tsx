@@ -1,24 +1,39 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Layout from "../components/Layout";
-import { Empty, ErrorBox, Loading } from "../components/Ui";
+import { Empty, ErrorBox } from "../components/Ui";
 import { ReviewBadge } from "../components/Badges";
+import { SkeletonCards } from "../components/Skeleton";
+import { useDialog } from "../components/Dialog";
+import { useToast } from "../components/Toast";
+import { IconReview } from "../components/Icons";
 import { http } from "../services/http";
 import { currentRole } from "../services/auth";
 import type { ReviewCounts, ReviewItem } from "../types";
 
+type Tab = "pending" | "reviewed";
+type Action = "approve" | "reject" | "offline" | "re-online";
+
+const ACTION_LABEL: Record<Action, string> = {
+  approve: "已通过",
+  reject: "已驳回",
+  offline: "已下架",
+  "re-online": "已重新上架",
+};
+
 /** 内容审核（运营 + 管理员）。 */
 export default function ReviewPage() {
-  const [tab, setTab] = useState<"pending" | "reviewed">("pending");
+  const toast = useToast();
+  const dialog = useDialog();
+  const [tab, setTab] = useState<Tab>("pending");
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [stats, setStats] = useState<ReviewCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const myRole = currentRole();
 
-  async function reload() {
+  const reload = useCallback(async () => {
     setLoading(true);
     try {
       const [list, s] = await Promise.all([
@@ -33,114 +48,173 @@ export default function ReviewPage() {
       setStats(s);
       setErr("");
     } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : "加载失败");
+      const message = ex instanceof Error ? ex.message : "加载失败";
+      setErr(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    void reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
-  async function act(courseId: string, action: "approve" | "reject" | "offline" | "re-online") {
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  async function act(courseId: string, action: Action, courseTitle: string) {
     let note = "";
+
     if (action === "reject") {
-      const input = prompt("驳回原因（必填，会展示给上传者）：");
+      const input = await dialog.prompt({
+        title: "驳回原因",
+        label: "原因",
+        message: "驳回原因会展示给上传者，便于其修改后重新提交。",
+        placeholder: "如：视频画面模糊，需重新上传",
+        required: true,
+        confirmText: "确认驳回",
+        danger: true,
+      });
       if (input === null) return;
-      if (!input.trim()) {
-        setErr("驳回必须填写原因");
-        return;
-      }
       note = input.trim();
     } else if (action === "offline") {
-      const input = prompt("下架原因（可选）：");
+      const input = await dialog.prompt({
+        title: "下架原因",
+        label: "原因（可选）",
+        message: "下架后前台立即不可见，数据保留，可重新上架。",
+        placeholder: "如：内容需按大纲调整",
+        confirmText: "确认下架",
+      });
       if (input === null) return;
       note = input.trim();
     } else if (action === "approve") {
-      if (!confirm("确认审核通过？通过后该课程可触发解析（每次约 ¥0.25）。")) return;
+      const ok = await dialog.confirm({
+        title: "审核通过",
+        message: (
+          <>
+            确认通过「<b>{courseTitle}</b>」？
+            <br />
+            通过后该课程可触发解析，每次约 ¥0.25。
+          </>
+        ),
+        confirmText: "通过",
+      });
+      if (!ok) return;
     }
 
     setBusy(courseId);
-    setErr("");
-    setNotice("");
     try {
       await http.post(`/api/admin/review/${courseId}/${action}`, { note });
-      const label =
-        action === "approve"
-          ? "已通过"
-          : action === "reject"
-            ? "已驳回"
-            : action === "offline"
-              ? "已下架"
-              : "已重新上架";
-      setNotice(label);
+      toast.success(`「${courseTitle}」${ACTION_LABEL[action]}`);
       await reload();
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "操作失败");
+      toast.error(ex instanceof Error ? ex.message : "操作失败");
     } finally {
       setBusy("");
     }
   }
 
+  const pendingCount = stats?.pending ?? 0;
+  const approvedCount = stats?.approved ?? 0;
+
+  const emptyState = useMemo(() => {
+    if (tab === "pending") {
+      return (
+        <Empty
+          icon={<IconReview size={26} />}
+          text="没有待审核的内容"
+          hint="上传者提交课程后会出现在这里；审核通过后才允许触发解析"
+          action={
+            <Link to="/courses" className="btn btn-secondary">
+              去课程列表
+            </Link>
+          }
+        />
+      );
+    }
+    return (
+      <Empty
+        icon={<IconReview size={26} />}
+        text="还没有审核记录"
+        hint="通过、驳回、下架操作都会记录在这里"
+        action={
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setTab("pending")}
+          >
+            查看待审核
+          </button>
+        }
+      />
+    );
+  }, [tab]);
+
   if (!myRole || (myRole !== "ADMIN" && myRole !== "OPERATOR")) {
     return (
       <Layout>
-        <ErrorBox message="只有运营或管理员可以访问审核" />
+        <h1 className="page-title">内容审核</h1>
+        <div className="mt-4">
+          <ErrorBox message="只有运营或管理员可以访问审核" />
+        </div>
       </Layout>
     );
   }
 
   return (
     <Layout>
-      <h1 className="text-2xl font-semibold text-gray-900">内容审核</h1>
-      <p className="mt-1 text-sm text-gray-500">
-        审核通过后才允许触发解析。审核是成本闸门 —— 每次解析约 ¥0.25。
-      </p>
+      <header>
+        <h1 className="page-title">内容审核</h1>
+        <p className="page-desc">
+          审核通过后才允许触发解析。审核是成本闸门 —— 每次解析约 ¥0.25。
+        </p>
+      </header>
 
-      {err && <div className="mt-4"><ErrorBox message={err} /></div>}
-      {notice && (
-        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-          {notice}
+      {err && (
+        <div className="mt-4">
+          <ErrorBox message={err} />
         </div>
       )}
 
       {stats && (
-        <div className="mt-5 flex flex-wrap gap-5 rounded-lg border border-gray-200 bg-white px-5 py-3 text-sm">
-          <span className="text-gray-500">
-            待审核 <b className="text-amber-600">{stats.pending}</b>
+        <div className="card mt-4 flex flex-wrap gap-x-6 gap-y-2 px-5 py-3 text-sm">
+          <span className="muted">
+            待审核{" "}
+            <b className="text-[var(--color-warning-strong)]">{stats.pending}</b>
           </span>
-          <span className="text-gray-500">
-            已通过 <b className="text-green-600">{stats.approved}</b>
+          <span className="muted">
+            已通过{" "}
+            <b className="text-[var(--color-success-strong)]">{stats.approved}</b>
           </span>
-          <span className="text-gray-500">
-            已驳回 <b className="text-red-600">{stats.rejected}</b>
+          <span className="muted">
+            已驳回{" "}
+            <b className="text-[var(--color-destructive-strong)]">
+              {stats.rejected}
+            </b>
           </span>
-          <span className="text-gray-500">
-            已下架 <b className="text-gray-700">{stats.offline}</b>
+          <span className="muted">
+            已下架{" "}
+            <b className="text-[var(--color-foreground)]">{stats.offline}</b>
           </span>
         </div>
       )}
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-4 flex gap-2" role="tablist" aria-label="审核列表切换">
         <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "pending"}
           onClick={() => setTab("pending")}
-          className={`rounded-lg px-3 py-1.5 text-sm ${
-            tab === "pending"
-              ? "bg-blue-600 text-white"
-              : "border border-gray-300 text-gray-700 hover:bg-gray-50"
-          }`}
+          className={`btn btn-sm ${tab === "pending" ? "btn-primary" : "btn-secondary"}`}
         >
-          待审核{stats ? `（${stats.pending}）` : ""}
+          待审核{stats ? `（${pendingCount}）` : ""}
         </button>
         <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "reviewed"}
           onClick={() => setTab("reviewed")}
-          className={`rounded-lg px-3 py-1.5 text-sm ${
-            tab === "reviewed"
-              ? "bg-blue-600 text-white"
-              : "border border-gray-300 text-gray-700 hover:bg-gray-50"
-          }`}
+          className={`btn btn-sm ${tab === "reviewed" ? "btn-primary" : "btn-secondary"}`}
         >
           已处理
         </button>
@@ -148,53 +222,65 @@ export default function ReviewPage() {
 
       <div className="mt-3">
         {loading ? (
-          <Loading />
+          <SkeletonCards rows={4} />
         ) : items.length === 0 ? (
-          <Empty text={tab === "pending" ? "没有待审核的内容" : "还没有审核记录"} />
+          emptyState
         ) : (
           <div className="space-y-2">
             {items.map((it) => (
-              <div
-                key={it.id}
-                className="rounded-lg border border-gray-200 bg-white p-4"
-              >
-                <div className="flex items-start justify-between gap-4">
+              <article key={it.id} className="card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`/courses/${it.id}`}
-                        className="font-medium text-blue-600 hover:underline"
+                        className="text-link font-medium"
                       >
                         {it.title}
                       </Link>
                       <ReviewBadge status={it.review_status} />
                     </div>
-                    <div className="mt-1 text-xs text-gray-500">
+                    <div className="mt-1 text-xs muted">
                       <span className="font-mono">{it.code}</span>
-                      <span className="mx-2">·</span>
-                      上传于 {it.created_at ? new Date(it.created_at).toLocaleString("zh-CN") : "—"}
+                      <span className="mx-2" aria-hidden="true">
+                        ·
+                      </span>
+                      上传于{" "}
+                      {it.created_at
+                        ? new Date(it.created_at).toLocaleString("zh-CN")
+                        : "—"}
                     </div>
                     {it.review_note && (
-                      <div className="mt-2 rounded bg-gray-50 px-2 py-1 text-xs text-gray-600">
+                      <div className="mt-2 rounded bg-[var(--color-muted)] px-2 py-1 text-xs muted">
                         审核意见：{it.review_note}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {it.review_status === "PENDING" && (
                       <>
                         <button
+                          type="button"
                           disabled={busy === it.id}
-                          onClick={() => act(it.id, "approve")}
-                          className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                          onClick={() => act(it.id, "approve", it.title)}
+                          className="btn btn-sm"
+                          style={{
+                            background: "var(--color-success)",
+                            color: "var(--color-on-accent)",
+                          }}
                         >
+                          {busy === it.id ? (
+                            <span className="spinner" aria-hidden="true" />
+                          ) : null}
                           通过
                         </button>
                         <button
+                          type="button"
                           disabled={busy === it.id}
-                          onClick={() => act(it.id, "reject")}
-                          className="rounded-lg border border-red-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50"
+                          onClick={() => act(it.id, "reject", it.title)}
+                          className="btn btn-sm btn-secondary"
+                          style={{ color: "var(--color-destructive-strong)" }}
                         >
                           驳回
                         </button>
@@ -202,29 +288,37 @@ export default function ReviewPage() {
                     )}
                     {it.review_status === "APPROVED" && (
                       <button
+                        type="button"
                         disabled={busy === it.id}
-                        onClick={() => act(it.id, "offline")}
-                        className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                        onClick={() => act(it.id, "offline", it.title)}
+                        className="btn btn-sm btn-secondary"
                       >
                         下架
                       </button>
                     )}
                     {it.review_status === "OFFLINE" && (
                       <button
+                        type="button"
                         disabled={busy === it.id}
-                        onClick={() => act(it.id, "re-online")}
-                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                        onClick={() => act(it.id, "re-online", it.title)}
+                        className="btn btn-sm btn-primary"
                       >
                         重新上架
                       </button>
                     )}
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
       </div>
+
+      {approvedCount > 0 && tab === "pending" && items.length > 0 && (
+        <p className="mt-4 text-xs muted">
+          已有 {approvedCount} 门课程通过审核，可前往课程详情页触发解析。
+        </p>
+      )}
     </Layout>
   );
 }

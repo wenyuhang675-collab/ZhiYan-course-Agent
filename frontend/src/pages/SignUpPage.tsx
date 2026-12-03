@@ -1,6 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSignUpMutation } from "../services/authApi";
+import { AlertIcon } from "../shared/icons";
+import { Spinner, btnPrimary, inputClass } from "../shared/ui";
 
 const SignUpPage = () => {
   const [form, setForm] = useState({ email: "", password: "", nickname: "" });
@@ -16,54 +18,91 @@ const SignUpPage = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 shadow-soft sm:p-8">
-      <h1 className="text-2xl font-semibold text-slate-900">注册新账号</h1>
-      <p className="mt-2 text-sm text-slate-500">开启数字人教学体验。</p>
-      <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        <label className="block text-sm text-slate-600">
-          昵称
+    <div className="mx-auto w-full max-w-md rounded-xl border border-border bg-card p-6 sm:p-8">
+      <h1 className="text-2xl font-semibold text-foreground">注册新账号</h1>
+      <p className="mt-2 text-sm text-muted-foreground">开始你的学习之旅。</p>
+
+      <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
+        <div>
+          <label htmlFor="signup-nickname" className="block text-sm font-medium text-foreground">
+            昵称 <span className="font-normal text-muted-foreground">（选填）</span>
+          </label>
           <input
+            id="signup-nickname"
+            name="nickname"
             type="text"
+            autoComplete="nickname"
             value={form.nickname}
-            onChange={(event) =>
-              setForm((prev) => ({ ...prev, nickname: event.target.value }))
-            }
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-            placeholder="选填"
+            onChange={(event) => setForm((prev) => ({ ...prev, nickname: event.target.value }))}
+            className={`${inputClass} mt-1.5`}
           />
-        </label>
-        <label className="block text-sm text-slate-600">
-          邮箱
+        </div>
+
+        <div>
+          <label htmlFor="signup-email" className="block text-sm font-medium text-foreground">
+            邮箱
+          </label>
           <input
+            id="signup-email"
+            name="email"
             type="email"
+            autoComplete="email"
             required
+            aria-invalid={!!error}
+            aria-describedby={error ? "signup-error" : undefined}
             value={form.email}
             onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className={`${inputClass} mt-1.5`}
           />
-        </label>
-        <label className="block text-sm text-slate-600">
-          密码
+        </div>
+
+        <div>
+          <label htmlFor="signup-password" className="block text-sm font-medium text-foreground">
+            密码
+          </label>
           <input
+            id="signup-password"
+            name="password"
             type="password"
+            autoComplete="new-password"
             required
+            aria-invalid={!!error}
+            aria-describedby={error ? "signup-error" : undefined}
             value={form.password}
             onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className={`${inputClass} mt-1.5`}
           />
-        </label>
-        {error && <p className="text-sm text-red-500">注册失败，请稍后重试。</p>}
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:bg-brand/50"
-        >
-          {isLoading ? "注册中..." : "注册"}
+        </div>
+
+        {error && (
+          <p
+            id="signup-error"
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+          >
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>注册失败，请检查填写内容后重试。</span>
+          </p>
+        )}
+
+        <button type="submit" disabled={isLoading} className={`${btnPrimary} w-full`}>
+          {isLoading ? (
+            <>
+              <Spinner className="h-4 w-4" />
+              注册中
+            </>
+          ) : (
+            "注册"
+          )}
         </button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-500">
+
+      <p className="mt-4 text-center text-sm text-muted-foreground">
         已有账号？{" "}
-        <Link to="/signin" className="text-blue-600">
+        <Link
+          to="/signin"
+          className="font-medium text-accent transition-colors duration-fast hover:text-accent-hover"
+        >
           去登录
         </Link>
       </p>
@@ -72,4 +111,3 @@ const SignUpPage = () => {
 };
 
 export default SignUpPage;
-

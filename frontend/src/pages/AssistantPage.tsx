@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AssistantMarkdown from "../components/AssistantMarkdown";
 import { Link } from "react-router-dom";
 import {
@@ -9,6 +9,17 @@ import {
   type PlatformCourse,
   type ToolCall
 } from "../services/aiApi";
+import {
+  AlertIcon,
+  BookIcon,
+  CheckIcon,
+  ChatIcon,
+  ChevronRightIcon,
+  SendIcon,
+  SparkIcon,
+  StopIcon
+} from "../shared/icons";
+import { Skeleton, Spinner, btnGhost, inputClass } from "../shared/ui";
 
 interface Msg {
   id: string;
@@ -38,6 +49,7 @@ const TOOL_LABELS: Record<string, string> = {
 
 const AssistantPage = () => {
   const [courses, setCourses] = useState<PlatformCourse[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
   const [stats, setStats] = useState<{ courses: number; nodes: number } | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -58,6 +70,8 @@ const AssistantPage = () => {
         setServiceError("");
       } catch (err) {
         setServiceError((err as Error).message);
+      } finally {
+        setCoursesLoading(false);
       }
     })();
   }, []);
@@ -178,44 +192,47 @@ const AssistantPage = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="text-xs uppercase tracking-wide text-brand">AI 学习助手</span>
-        <h1 className="text-2xl font-semibold text-slate-800">问点什么</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          我能跨课程检索知识点、翻看你的笔记和学习进度。看视频时想问「这一段讲的什么」，请到播放页右侧的课程助手提问。
+      <header className="space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent">AI 学习助手</p>
+        <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">跨课程提问</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          能跨课程检索知识点、翻看你的笔记和学习进度。看视频时想问「这一段讲的什么」，
+          请到播放页右侧的课程助手提问。
         </p>
-      </div>
+      </header>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr,300px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         {/* 对话区 */}
-        <div className="flex h-[calc(100vh-16rem)] min-h-[520px] flex-col overflow-hidden rounded-3xl border border-blue-100 bg-white shadow-soft">
-          <div className="flex items-center justify-between border-b border-blue-100 bg-blue-50/60 px-4 py-2.5">
+        <div className="flex h-[calc(100vh-16rem)] min-h-[520px] flex-col overflow-hidden rounded-xl border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-base">🤖</span>
-              <span className="text-sm font-semibold text-slate-700">知言 · 跨课程助手</span>
+              <ChatIcon className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-foreground">知言 · 跨课程助手</h2>
             </div>
             {busy && (
-              <span className="flex items-center gap-1.5 text-xs text-blue-600">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" />
+              <span className="flex items-center gap-1.5 text-xs text-accent" role="status">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
                 {status === "thinking" ? "思考中…" : "生成中…"}
               </span>
             )}
           </div>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+          <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
             {isEmpty && (
-              <div className="rounded-2xl bg-blue-50 p-4">
-                <p className="text-sm leading-relaxed text-slate-700">
+              <div className="rounded-lg border border-border bg-muted/50 p-4">
+                <p className="text-sm leading-relaxed text-foreground">
                   我是这个平台的 AI 学习助手，能横跨所有课程帮你找内容、翻笔记、看进度。
                 </p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   {SUGGESTIONS.map((q) => (
                     <button
                       key={q}
+                      type="button"
                       onClick={() => void send(q)}
-                      className="rounded-xl border border-blue-200 bg-white px-3 py-2 text-left text-xs text-slate-600 transition hover:border-blue-400 hover:text-blue-600"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs text-muted-foreground transition-colors duration-fast ease-out hover:border-accent hover:text-accent"
                     >
-                      {q}
+                      <span>{q}</span>
+                      <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
@@ -226,21 +243,32 @@ const AssistantPage = () => {
               <div key={m.id} className="space-y-1.5">
                 {m.role === "user" ? (
                   <div className="flex justify-end">
-                    <div className="max-w-[85%] break-words rounded-2xl rounded-br-md bg-blue-500 px-3.5 py-2">
+                    <div className="max-w-[85%] break-words rounded-lg rounded-br-sm bg-accent px-3.5 py-2">
                       <AssistantMarkdown content={m.content} tone="user" />
                     </div>
                   </div>
                 ) : (
                   <>
                     {m.toolCalls.map((t) => (
-                      <div key={t.id} className="rounded-xl border border-blue-100 bg-blue-50/40 px-2.5 py-1.5 text-[11px] text-slate-500">
-                        <span className="mr-1.5">{t.ok !== undefined ? "⚙" : "◌"}</span>
-                        <span className="font-medium">{TOOL_LABELS[t.name] ?? t.name}</span>
+                      <div
+                        key={t.id}
+                        className="rounded-lg border border-border bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+                      >
+                        <span className="mr-1.5 inline-flex items-center gap-1">
+                          {t.ok !== undefined ? (
+                            <CheckIcon className="h-3 w-3 text-success" aria-hidden="true" />
+                          ) : (
+                            <Spinner className="h-3 w-3" />
+                          )}
+                          <span className="font-medium">
+                            {TOOL_LABELS[t.name] ?? t.name}
+                          </span>
+                        </span>
                         {t.latency_ms !== undefined && (
-                          <span className="ml-2 text-slate-400">{t.latency_ms}ms</span>
+                          <span className="ml-2 tabular-nums">{t.latency_ms}ms</span>
                         )}
                         {t.preview && (
-                          <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap rounded bg-white px-2 py-1 font-mono text-[10.5px] text-slate-500">
+                          <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap rounded bg-card px-2 py-1 font-mono text-[10.5px]">
                             {t.preview.slice(0, 300)}
                           </div>
                         )}
@@ -248,15 +276,13 @@ const AssistantPage = () => {
                     ))}
 
                     {m.error ? (
-                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
-                        {m.error}
+                      <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs leading-relaxed text-destructive">
+                        <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>{m.error}</span>
                       </div>
                     ) : (
-                      <div className="max-w-[92%] break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5">
-                        <AssistantMarkdown
-                          content={m.content}
-                          streaming={m.streaming}
-                        />
+                      <div className="max-w-[92%] break-words rounded-lg rounded-bl-sm bg-muted px-3.5 py-2.5">
+                        <AssistantMarkdown content={m.content} streaming={m.streaming} />
                       </div>
                     )}
 
@@ -265,8 +291,8 @@ const AssistantPage = () => {
                         {m.citations.map((c) => (
                           <Link
                             key={`${c.course_id}-${c.node_index}-${c.idx}`}
-                            to={`/courses`}
-                            className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] text-blue-600 transition hover:bg-blue-100"
+                            to="/courses"
+                            className="rounded border border-border bg-card px-2 py-0.5 text-[11px] text-accent transition-colors duration-fast ease-out hover:border-accent hover:bg-accent-soft"
                             title={c.snippet}
                           >
                             [{c.idx}] {fmtTime(c.start)}{" "}
@@ -281,15 +307,20 @@ const AssistantPage = () => {
             ))}
 
             {serviceError && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-700">
-                ⚠ {serviceError}
+              <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning">
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{serviceError}</span>
               </div>
             )}
           </div>
 
-          <div className="border-t border-blue-100 p-3">
+          <div className="border-t border-border p-3">
             <div className="flex items-end gap-2">
+              <label htmlFor="summary-assistant-input" className="sr-only">
+                向跨课程助手提问
+              </label>
               <textarea
+                id="summary-assistant-input"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -300,21 +331,25 @@ const AssistantPage = () => {
                 }}
                 rows={1}
                 placeholder="问点什么…（Enter 发送，Shift+Enter 换行）"
-                className="max-h-28 min-h-[38px] flex-1 resize-none rounded-xl border border-blue-200 px-3 py-2 text-sm outline-none transition focus:border-blue-500"
+                className={`${inputClass} max-h-28 min-h-[40px] flex-1 resize-none`}
               />
               {busy ? (
                 <button
+                  type="button"
                   onClick={stop}
-                  className="shrink-0 rounded-xl bg-slate-700 px-4 py-2 text-sm text-white transition hover:bg-slate-800"
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity duration-fast ease-out hover:opacity-90"
                 >
+                  <StopIcon className="h-4 w-4" aria-hidden="true" />
                   停止
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={() => void send(input)}
                   disabled={!input.trim()}
-                  className="shrink-0 rounded-xl bg-blue-500 px-4 py-2 text-sm text-white transition hover:bg-blue-600 disabled:bg-slate-300"
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-medium text-accent-foreground transition-colors duration-fast ease-out hover:bg-accent-hover disabled:opacity-40"
                 >
+                  <SendIcon className="h-4 w-4" aria-hidden="true" />
                   发送
                 </button>
               )}
@@ -324,39 +359,57 @@ const AssistantPage = () => {
 
         {/* 侧栏：平台课程 */}
         <aside className="space-y-3">
-          <div className="rounded-2xl bg-white p-4 shadow-soft">
-            <h2 className="text-sm font-semibold text-slate-700">📚 我能回答的范围</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {stats
-                ? `${stats.courses} 门课程 · ${stats.nodes} 个知识点已解析`
-                : "加载中…"}
+          <div className="rounded-xl border border-border bg-card p-4">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <BookIcon className="h-4 w-4 text-accent" aria-hidden="true" />
+              我能回答的范围
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {stats ? `${stats.courses} 门课程 · ${stats.nodes} 个知识点已解析` : "加载中…"}
             </p>
             <div className="mt-3 space-y-2">
-              {courses.map((c) => (
-                <div key={c.id} className="rounded-xl bg-slate-50 px-3 py-2">
-                  <div className="truncate text-xs font-medium text-slate-700">{c.title}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
-                    {c.node_count} 个知识点 · {Math.round(c.duration / 60)} 分钟
+              {coursesLoading &&
+                Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="h-12 w-full" />
+                ))}
+              {!coursesLoading &&
+                courses.map((c) => (
+                  <div key={c.id} className="rounded-lg bg-muted px-3 py-2">
+                    <div className="truncate text-xs font-medium text-foreground">{c.title}</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      {c.node_count} 个知识点 · {Math.round(c.duration / 60)} 分钟
+                    </div>
                   </div>
-                </div>
-              ))}
-              {!courses.length && !serviceError && (
-                <p className="py-4 text-center text-xs text-slate-400">还没有课程接入解析</p>
+                ))}
+              {!coursesLoading && !courses.length && !serviceError && (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  还没有课程接入解析
+                </p>
               )}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-blue-50 p-4">
-            <h2 className="text-xs font-semibold text-blue-700">💡 两个助手的分工</h2>
-            <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-blue-900/80">
-              <p>
-                <strong>本页（跨课程）</strong>：找课程、找知识点、翻笔记、看进度
-              </p>
-              <p>
-                <strong>播放页右侧（课程助手）</strong>：结合你看到的时间点，解释「这一段」
-              </p>
-            </div>
+          <div className="rounded-xl border border-border bg-accent-soft p-4">
+            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-accent">
+              <SparkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              两个助手的分工
+            </h2>
+            <dl className="mt-2 space-y-2 text-[11px] leading-relaxed text-foreground/80">
+              <div>
+                <dt className="font-semibold text-foreground">本页（跨课程）</dt>
+                <dd>找课程、找知识点、翻笔记、看进度</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-foreground">播放页右侧（课程助手）</dt>
+                <dd>结合你看到的时间点，解释「这一段」</dd>
+              </div>
+            </dl>
           </div>
+
+          <Link to="/courses" className={`${btnGhost} w-full`}>
+            去课程中心
+            <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </aside>
       </div>
     </div>

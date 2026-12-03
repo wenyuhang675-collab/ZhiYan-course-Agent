@@ -14,6 +14,12 @@ export interface VideoNodeBrief {
   key_point_count: number;
   merged_count: number;
   ocr_confidence: number;
+  /**
+   * 图示关系（多模态解析产出，OCR 拿不到）。
+   * 例如「中心蓝色框'进程控制块'引出四条分支…」
+   * 可能为空字符串。
+   */
+  visual_relations?: string;
 }
 
 export interface NodeDetail {
