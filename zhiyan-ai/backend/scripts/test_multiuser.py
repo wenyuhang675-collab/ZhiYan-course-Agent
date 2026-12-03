@@ -181,7 +181,7 @@ def main() -> int:
     import sqlite3
     from pathlib import Path as P
 
-    db = P(r"D:\rag\Zhiyan-Agent\backend\app\data\zhiyan.db")
+    db = P(r".\app\data\zhiyan.db")
     conn = sqlite3.connect(str(db))
     conn.row_factory = sqlite3.Row
     rows = conn.execute(

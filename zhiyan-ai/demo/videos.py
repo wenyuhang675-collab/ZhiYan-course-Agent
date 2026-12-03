@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-VIDEO_DIR = Path(r"C:\Users\文宇航\Desktop\资料\AI智能体\视频")
+VIDEO_DIR = Path(os.getenv("VIDEO_DIR", "videos"))
 
 VIDEOS: dict[str, dict[str, str]] = {
     "deadlock": {

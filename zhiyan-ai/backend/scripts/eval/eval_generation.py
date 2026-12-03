@@ -65,7 +65,7 @@ def make_embeddings():
 
         class LocalBge(Embeddings):
             def __init__(self) -> None:
-                cache = Path(r"D:\rag\Zhiyan-Agent\backend\app\data\models")
+                cache = Path(__file__).resolve().parent.parent / "app" / "data" / "models"
                 local = cache / "bge-small-zh-v1.5"
                 if local.exists():
                     self._m = TextEmbedding(

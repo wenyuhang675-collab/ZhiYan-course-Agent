@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(r"D:\rag\Zhiyan-Agent\backend\app\data\models")
+ROOT = Path(__file__).resolve().parent.parent / "app" / "data" / "models"
 os.environ["PADDLE_PDX_CACHE_HOME"] = str(ROOT / "paddlex")
 os.environ["MODELSCOPE_CACHE"] = str(ROOT / "modelscope")
 # 关键：尝试关闭 PIR 新执行器
@@ -22,7 +22,7 @@ os.environ["FLAGS_use_mkldnn"] = "1"
 
 from paddleocr import PaddleOCR  # noqa: E402
 
-FRAMES = sorted(glob.glob(r"D:\rag\Zhiyan-Agent\backend\_ocr_bench\x0.6_*.png"))[:3]
+FRAMES = sorted(glob.glob(str(Path(__file__).resolve().parent.parent / "_ocr_bench" / "x0.6_*.png")))[:3]
 
 
 def main() -> int:

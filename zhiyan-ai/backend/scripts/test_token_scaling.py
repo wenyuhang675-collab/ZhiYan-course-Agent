@@ -1,3 +1,4 @@
+import tempfile
 """验证：video_tokens 是否随时长线性增长？这决定成本策略的根本方向。"""
 import os
 import subprocess
@@ -10,7 +11,7 @@ from app.video import mm  # noqa: E402
 
 FF = r"C:\Users\文宇航\AppData\Local\ffmpeg\ffmpeg-8.1-essentials_build\bin\ffmpeg.exe"
 SRC = Path("app/data/uploads/ec43de926b76/original.mp4")
-TMP = Path(r"D:\rag\temp")
+TMP = Path(os.getenv("TEMP_DIR", tempfile.gettempdir()))
 client = mm.get_client()
 
 print("=" * 74)

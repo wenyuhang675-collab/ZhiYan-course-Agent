@@ -16,9 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from videos import load as load_videos  # noqa: E402
 
-BACKEND = Path(r"D:\rag\Zhiyan-Agent\backend")
+BACKEND = Path(__file__).resolve().parent.parent
 VIDEO_OUT = BACKEND / "video_out"
-DEMO = Path(r"D:\rag\Zhiyan-Agent\demo")
+DEMO = Path(__file__).resolve().parent
 DATA = DEMO / "data"
 
 

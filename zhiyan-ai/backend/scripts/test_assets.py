@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -18,7 +19,7 @@ import httpx
 BASE = "http://127.0.0.1:8000"
 USER = "asset-test"
 DEFAULT_VIDEO = Path(
-    r"C:\Users\文宇航\Desktop\资料\AI智能体\视频\[028]--2.3.1 同步与互斥的基本概念.mp4"
+    os.getenv("TEST_VIDEO", "videos/[028]--2.3.1 同步与互斥的基本概念.mp4")
 )
 
 failures: list[str] = []

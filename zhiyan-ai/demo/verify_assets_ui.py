@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -16,16 +17,16 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 CHROME = r"C:\Users\文宇航\AppData\Local\ms-playwright\chromium-1223\chrome-win64\chrome.exe"
-OUT = Path(r"D:\rag\Zhiyan-Agent\docs\demo_shots")
+OUT = Path(__file__).resolve().parent.parent.parent / "docs" / "demo_shots"
 OUT.mkdir(parents=True, exist_ok=True)
 
 # 用最小的那个视频，解析快
-VIDEO = Path(r"C:\Users\文宇航\Desktop\资料\AI智能体\视频\[039]--2.4.1 死锁的概念.mp4")
+VIDEO = Path(str(Path(os.getenv("VIDEO_DIR", "videos")) / "[039]--2.4.1 死锁的概念.mp4"))
 
 
 def main() -> int:
     user = json.loads(
-        (Path(r"D:\rag\Zhiyan-Agent\demo") / "_test_user.json").read_text(encoding="utf-8-sig")
+        (Path(__file__).resolve().parent / "_test_user.json").read_text(encoding="utf-8-sig")
     )
     errors: list[str] = []
     failures: list[str] = []

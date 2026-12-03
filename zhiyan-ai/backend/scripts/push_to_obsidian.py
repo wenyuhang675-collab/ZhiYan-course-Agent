@@ -14,7 +14,7 @@ TECH = VAULT / "01-Notes" / "01a-Tech"
 PROJ = VAULT / "01-Notes" / "01a-Tech"
 TODAY = date.today().isoformat()
 
-sys.path.insert(0, r"D:\rag\Zhiyan-Agent\backend")
+sys.path.insert(0, r".")
 
 
 def read_json(p: Path) -> dict:
@@ -22,7 +22,7 @@ def read_json(p: Path) -> dict:
 
 
 def load_db_stats() -> dict:
-    db = sqlite3.connect(r"D:\rag\Zhiyan-Agent\backend\app\data\zhiyan.db")
+    db = sqlite3.connect(r".\app\data\zhiyan.db")
     db.row_factory = sqlite3.Row
     courses = db.execute("select id,title,node_count,duration from video_courses").fetchall()
     total_nodes = db.execute("select count(*) c from video_nodes").fetchone()["c"]
@@ -38,7 +38,7 @@ def main() -> int:
     PROJ.mkdir(parents=True, exist_ok=True)
 
     # ---------------- 读取真实数据 ----------------
-    base = r"D:\rag\Zhiyan-Agent\backend\eval_out"
+    base = r".\eval_out"
     mm_only = read_json(Path(base) / "mm_only_result.json")
     mm_econ = read_json(Path(base) / "mm_economy_result.json")
     quality = read_json(Path(base) / "quality_eval.json")

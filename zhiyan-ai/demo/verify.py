@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 CHROME = r"C:\Users\文宇航\AppData\Local\ms-playwright\chromium-1223\chrome-win64\chrome.exe"
 URL = "http://127.0.0.1:8100"
-OUT = Path(r"D:\rag\Zhiyan-Agent\docs\demo_shots")
+OUT = Path(__file__).resolve().parent.parent.parent / "docs" / "demo_shots"
 OUT.mkdir(parents=True, exist_ok=True)
 
 

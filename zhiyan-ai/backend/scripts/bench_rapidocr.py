@@ -10,8 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-FRAMES_ORIG = sorted(glob.glob(r"D:\rag\Zhiyan-Agent\backend\_ocr_bench\x1.0_*.png"))[:3]
-FRAMES_SCALED = sorted(glob.glob(r"D:\rag\Zhiyan-Agent\backend\_ocr_bench\x0.6_*.png"))[:3]
+FRAMES_ORIG = sorted(glob.glob(str(Path(__file__).resolve().parent.parent / "_ocr_bench" / "x1.0_*.png")))[:3]
+FRAMES_SCALED = sorted(glob.glob(str(Path(__file__).resolve().parent.parent / "_ocr_bench" / "x0.6_*.png")))[:3]
 
 
 def bench(frames: list[str], label: str) -> list[str]:

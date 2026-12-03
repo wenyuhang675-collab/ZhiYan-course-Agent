@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 CHROME = r"C:\Users\文宇航\AppData\Local\ms-playwright\chromium-1223\chrome-win64\chrome.exe"
-OUT = Path(r"D:\rag\Zhiyan-Agent\docs\demo_shots")
+OUT = Path(__file__).resolve().parent.parent.parent / "docs" / "demo_shots"
 OUT.mkdir(parents=True, exist_ok=True)
 DEADLOCK = "8959e440-c534-11f0-bbfe-d4939027e4ff"
 
@@ -47,7 +47,7 @@ def inspect_markdown(page) -> dict:
 
 def main() -> int:
     user = json.loads(
-        (Path(r"D:\rag\Zhiyan-Agent\demo") / "_test_user.json").read_text(encoding="utf-8-sig")
+        (Path(__file__).resolve().parent / "_test_user.json").read_text(encoding="utf-8-sig")
     )
     errors: list[str] = []
     failures: list[str] = []

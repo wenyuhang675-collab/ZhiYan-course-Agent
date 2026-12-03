@@ -12,15 +12,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-ROOT = Path(r"D:\rag\Zhiyan-Agent\backend\app\data\models")
+ROOT = Path(__file__).resolve().parent.parent / "app" / "data" / "models"
 os.environ.setdefault("PADDLE_PDX_CACHE_HOME", str(ROOT / "paddlex"))
 os.environ.setdefault("MODELSCOPE_CACHE", str(ROOT / "modelscope"))
 
 from PIL import Image  # noqa: E402
 from paddleocr import PaddleOCR  # noqa: E402
 
-FRAMES = sorted(glob.glob(r"D:\rag\Zhiyan-Agent\backend\video_out\frames\samples\node_00*_s*.png"))[:3]
-SCALED_DIR = Path(r"D:\rag\Zhiyan-Agent\backend\_ocr_bench")
+FRAMES = sorted(glob.glob(r".\video_out\frames\samples\node_00*_s*.png"))[:3]
+SCALED_DIR = Path(__file__).resolve().parent.parent / "_ocr_bench"
 SCALED_DIR.mkdir(parents=True, exist_ok=True)
 
 
