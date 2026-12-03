@@ -231,6 +231,73 @@ public class AdminCourseService {
         return last;
     }
 
+    /**
+     * 取课程的第一个小节 id（上传时未指定 sectionId 时用）。
+     *
+     * @return 小节 id；课程没有小节时返回 null
+     */
+    public String firstSectionId(String courseId) {
+        CourseEntity c = courseRepo.findById(UUID.fromString(courseId)).orElse(null);
+        if (c == null) {
+            return null;
+        }
+        return sectionRepo.findAll().stream()
+                .filter(s -> s.getCourse() != null && s.getCourse().getId().equals(c.getId()))
+                .sorted((a, b) -> Integer.compare(a.getOrderIndex(), b.getOrderIndex()))
+                .map(s -> s.getId().toString())
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * 绑定视频 URL 到小节（上传成功后调用）。
+     *
+     * <p>与 {@link #bindVideo} 的区别：这里额外接收 {@code fileHash}，
+     * 用于「同一视频已解析过」的提示。视频 URL 仍是全局唯一。
+     *
+     * @param videoUrl  形如 {@code asset://27d926b22460}
+     * @param fileHash  视频 sha256（可空）
+     */
+    @Transactional
+    public void bindVideoUrl(String courseId, String sectionId, String videoUrl,
+                            double duration, String fileHash) {
+        // 视频全局唯一检查（排除自己）
+        sectionRepo.findAll().stream()
+                .filter(s -> videoUrl.equals(s.getVideoUrl()))
+                .filter(s -> !s.getId().toString().equals(sectionId))
+                .findFirst()
+                .ifPresent(other -> {
+                    String owner = other.getCourse() == null
+                            ? "未知课程" : other.getCourse().getTitle();
+                    throw new BusinessException(409,
+                            "该视频已绑定到「" + owner + "」，一个视频不能绑定多个课程");
+                });
+
+        CourseSectionEntity sec = sectionRepo.findById(UUID.fromString(sectionId))
+                .orElseThrow(() -> new BusinessException(404, "小节不存在: " + sectionId));
+
+        sec.setVideoUrl(videoUrl);
+        if (duration > 0) {
+            sec.setDuration(duration);
+        }
+        sectionRepo.save(sec);
+
+        CourseEntity c = courseRepo.findById(UUID.fromString(courseId))
+                .orElseThrow(() -> new BusinessException(404, "课程不存在: " + courseId));
+        c.setUpdatedAt(OffsetDateTime.now(ZoneId.systemDefault()));
+        courseRepo.save(c);
+
+        // 把 fileHash 记到最近一条任务（若存在），供「已解析」检查
+        jobService.latestForCourse(courseId).ifPresent(job -> {
+            job.setFileHash(fileHash);
+            job.setUpdatedAt(OffsetDateTime.now(ZoneId.systemDefault()));
+            // 这里不直接保存，交给 ParseJobService 统一处理更安全
+            jobService.attachAsset(job.getId(), null, fileHash);
+        });
+
+        log.info("绑定视频 course={} section={} url={}", courseId, sectionId, videoUrl);
+    }
+
     // ---------------------------------------------------------------- 转换
 
     private AdminCourseDto toDto(CourseEntity c, boolean withSections) {

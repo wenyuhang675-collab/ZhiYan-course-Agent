@@ -1,9 +1,10 @@
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/ai_pp?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-    username: root
-    password: wyh250250250
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -13,8 +14,16 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
         type:
           preferred_uuid_jdbc_type: CHAR
+
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+  # 上传视频用：DashScope 单文件上限 100MB，这里给到 105MB
+  servlet:
+    multipart:
+      max-file-size: 105MB
+      max-request-size: 110MB
+      file-size-threshold: 2MB
 
 server:
   port: 8081
@@ -22,15 +31,17 @@ server:
 minimax:
   api:
     base-url: https://api.minimax.chat
-    api-key: sk-cp-aM5MzoZCLj4bpBKz_4l4p_E_i2jsnsxY70TWGAPdTHBuFw5fjrtw0ncNBOz3uNhvtn56up5Anjg8SCb08GGpSpO_Kw-HIlovdhxfr7eDIaCtrgAekdEQFhI
-    group-id: 2037028737098195931
+    # 密钥从环境变量注入，不要写进配置文件
+    api-key: ${MINIMAX_API_KEY:}
+    group-id: ${MINIMAX_GROUP_ID:}
     model: MiniMax-M2.7
     temperature: 0.7
     max-tokens: 2048
 
 security:
   jwt:
-    secret: ZGlnaXRhbGh1bWFuX3R1dG9yX3Byb2plY3Rfand0X3NlY3JldA==
+    # 生产环境必须用环境变量覆盖；这里的默认值仅用于本地开发
+    secret: ${JWT_SECRET:ZGlnaXRhbGh1bWFuX3R1dG9yX3Byb2plY3Rfand0X3NlY3JldA==}
     expiration: 604800
 
 logging:
@@ -38,7 +49,7 @@ logging:
     org.springframework.security: INFO
 
 # 知识服务（知言 Agent）：视频知识点解析 + 旁听智能体
-# 课程映射按 "slug: 本地课程UUID" 写，本地课程 id 见 ai_pp.courses 表
+# courses 映射按 "slug: 平台课程 UUID" 写，平台课程 id 见 ai_pp.courses 表
 zhiyan:
   base-url: http://127.0.0.1:8000
   timeout-seconds: 180

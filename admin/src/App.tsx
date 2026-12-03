@@ -3,6 +3,7 @@ import LoginPage from "./pages/LoginPage";
 import DashboardPage from "./pages/DashboardPage";
 import GroupsPage from "./pages/GroupsPage";
 import CoursesPage from "./pages/CoursesPage";
+import NewCoursePage from "./pages/NewCoursePage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import JobsPage from "./pages/JobsPage";
 import { getToken } from "./services/http";
@@ -39,6 +40,15 @@ export default function App() {
         element={
           <RequireAuth>
             <CoursesPage />
+          </RequireAuth>
+        }
+      />
+      {/* 注意：/courses/new 必须排在 /courses/:id 之前 */}
+      <Route
+        path="/courses/new"
+        element={
+          <RequireAuth>
+            <NewCoursePage />
           </RequireAuth>
         }
       />

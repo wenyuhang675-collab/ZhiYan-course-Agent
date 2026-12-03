@@ -69,6 +69,9 @@ async def list_nodes(course_id: str) -> dict:
                 "key_point_count": len(n["key_points"]),
                 "merged_count": n["merged_count"],
                 "ocr_confidence": n["ocr_confidence"],
+                # 2026-12-03：多模态解析产出的图示关系。
+                # 本地 OCR 拿不到这个（只能认字，看不出谁指向谁）。
+                "visual_relations": n.get("visual_relations") or "",
             }
             for n in items
         ],

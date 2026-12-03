@@ -1,0 +1,27 @@
+# ============================================================
+# 本地开发配置（含真实凭据，不进 git）
+#
+# 复制本文件为 application-local.yml 并填入真实值：
+#   copy application-local.example.yml application-local.yml
+#
+# 启动时通过 profile 激活：
+#   mvn spring-boot:run -Dspring-boot.run.profiles=local
+# 或设置环境变量 SPRING_PROFILES_ACTIVE=local
+#
+# 说明：application.yml 里所有敏感项都是 ${ENV:默认值} 形式，
+# 生产环境直接用环境变量覆盖，无需本文件。
+# ============================================================
+
+spring:
+  datasource:
+    username: root
+    password: your-mysql-password
+
+minimax:
+  api:
+    api-key: your-minimax-api-key
+    group-id: your-group-id
+
+security:
+  jwt:
+    secret: your-jwt-secret-base64

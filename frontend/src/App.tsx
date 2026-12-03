@@ -6,7 +6,6 @@ import CourseListPage from "./pages/CourseListPage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import LearningCenterPage from "./pages/LearningCenterPage";
 import AssistantPage from "./pages/AssistantPage";
-import MyVideosPage from "./pages/MyVideosPage";
 import PlayerPage from "./pages/PlayerPage";
 import SignInPage from "./pages/SignInPage";
 import SignUpPage from "./pages/SignUpPage";
@@ -29,7 +28,6 @@ const App = () => {
           element={isAuthenticated ? <PlayerPage /> : <Navigate to="/signin" />}
         />
         <Route path="assistant" element={<AssistantPage />} />
-        <Route path="my-videos" element={<MyVideosPage />} />
         <Route path="signin" element={<SignInPage />} />
         <Route path="signup" element={<SignUpPage />} />
       </Route>

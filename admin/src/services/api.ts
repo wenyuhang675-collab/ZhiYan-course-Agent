@@ -84,6 +84,37 @@ export const parseApi = {
   stats: () => http.get<JobStats>("/api/admin/jobs/stats"),
 };
 
+// ---------------------------------------------------------------- 知识点
+
+export const nodeApi = {
+  /** 课程的知识点列表（含图示关系） */
+  list: (courseId: string) =>
+    http.get<{
+      course_id: string;
+      title?: string;
+      duration?: number;
+      node_count: number;
+      nodes: Array<{
+        index: number;
+        id: string;
+        start: number;
+        end: number;
+        duration: number;
+        title: string;
+        key_point_count: number;
+        merged_count: number;
+        ocr_confidence: number;
+        visual_relations: string;
+      }>;
+    }>(`/api/admin/courses/${courseId}/nodes`),
+
+  /** 单个知识点完整内容 */
+  get: (courseId: string, index: number) =>
+    http.get<Record<string, unknown>>(
+      `/api/admin/courses/${courseId}/nodes/${index}`
+    ),
+};
+
 // ---------------------------------------------------------------- 认证
 
 export const authApi = {

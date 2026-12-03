@@ -36,7 +36,6 @@ Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 │   │   │   └── data/                ← 运行时数据（git 排除）
 │   │   ├── scripts/                 ← 运维与评估脚本
 │   │   └── eval_out/                ← 评估基线
-│   ├── demo/                        ← 只读演示页（Python 静态服务）
 │   └── eval/                        ← Ragas 独立评估环境
 │
 ├── frontend/                        ← ③ 宿主平台前台
@@ -292,11 +291,31 @@ PARSE_MODE=cloud            # cloud | local
 
 | 缺口 | 影响 | 状态 |
 |---|---|---|
-| 后台上传视频接口未实现 | 后台无法传视频，只能用已有的 | 待做 |
-| 前台 `MyVideosPage` 未删 | 上传入口仍在前台 | 待做 |
-| `/api/admin/**` 只要求登录 | `users` 表无 role 字段 | 待加 role |
+| ~~后台上传视频接口未实现~~ | ~~后台无法传视频~~ | **已完成**（2026-12-03） |
+| ~~前台 `MyVideosPage` 未删~~ | ~~上传入口仍在前台~~ | **已完成**（2026-12-03） |
+| `/api/admin/**` 只要求登录 | `users` 表无 role 字段，任何登录用户都能进后台 | 待加 role |
 | 逐字讲解原文丢失 | 云端只给要点，非逐字转写 | 已知取舍 |
 | 节点粒度偏粗 | answer_relevancy 0.621 | 待按小标题切分 |
+| 知识点不支持人工校对 | 只能看，不能改标题/总结 | 待做 |
+| 删除课程不清理知识点 | 课程删了，SQLite 里的知识点还在 | 待做 |
+
+### 上传链路的实现要点（2026-12-03）
+
+```
+浏览器 --multipart--> Spring(8081) --转发--> Python(8000)
+                        |                      |
+                        |                      +-- 落盘 app/data/uploads/{aid}/
+                        |                      +-- 建 video_assets 记录
+                        +-- 校验大小/格式
+                        +-- 绑定 course_sections.video_url = asset://{aid}
+                        +-- 回填 parse_jobs.file_hash
+```
+
+**必须知道的两个坑**（都已修）：
+1. `create_asset` 内部会自己生成 id，上传接口必须传 `aid=`，
+   否则数据库 id 与磁盘目录名不一致 → 所有 `GET /assets/{id}` 404
+2. `GET /api/assets/{aid}` 的 `user_id` 默认 `"local"`，上传用的是 `"admin"`
+   → 刚上传就查不到。默认值已改为 `None`（不按用户过滤）
 
 ---
 

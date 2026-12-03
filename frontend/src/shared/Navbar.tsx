@@ -59,16 +59,6 @@ const Navbar = () => {
           >
             AI 助手
           </NavLink>
-          <NavLink
-            to="/my-videos"
-            className={({ isActive }) =>
-              `font-medium transition ${
-                isActive ? "text-brand" : "text-slate-600 hover:text-brand"
-              }`
-            }
-          >
-            我的视频
-          </NavLink>
           <div className="ml-4">
             {isAuthenticated ? (
               <div className="flex items-center gap-3 text-sm">
@@ -124,13 +114,6 @@ const Navbar = () => {
             onClick={() => setIsOpen(false)}
           >
             AI 助手
-          </NavLink>
-          <NavLink
-            to="/my-videos"
-            className={({ isActive }) => `font-medium ${isActive ? "text-brand" : "text-slate-600"}`}
-            onClick={() => setIsOpen(false)}
-          >
-            我的视频
           </NavLink>
           <div className="border-t border-slate-200 pt-3">
             {isAuthenticated ? (

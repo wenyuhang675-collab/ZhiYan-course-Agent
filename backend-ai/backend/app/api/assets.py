@@ -101,6 +101,8 @@ async def upload(
     # slug 只用于显示（文件名友好），不再触发建课逻辑。
     slug = _slugify(display_title)
 
+    # 关键：把已用于建目录的 aid 传进去，否则数据库 id 与磁盘目录名不一致，
+    # 后续 GET /assets/{id} 会 404（2026-12-03 修复）
     asset = store.create_asset(
         original_path=str(target),
         title=display_title,
@@ -110,6 +112,7 @@ async def upload(
         source_type="UPLOAD",
         size_bytes=size,
         file_hash=digest,
+        aid=aid,
     )
 
     if existing:
@@ -178,7 +181,7 @@ async def parsed_courses() -> dict:
 
 
 @router.get("/{aid}")
-async def get_asset(aid: str, user_id: str = "local") -> dict:
+async def get_asset(aid: str, user_id: str | None = None) -> dict:
     asset = store.get_asset(aid, owner_user_id=user_id)
     if asset is None:
         raise HTTPException(404, f"视频不存在或无权限: {aid}")
@@ -186,7 +189,7 @@ async def get_asset(aid: str, user_id: str = "local") -> dict:
 
 
 @router.get("/{aid}/status")
-async def get_status(aid: str, user_id: str = "local") -> dict:
+async def get_status(aid: str, user_id: str | None = None) -> dict:
     """轻量状态查询（前端轮询用，只返回进度相关字段）。"""
     asset = store.get_asset(aid, owner_user_id=user_id)
     if asset is None:
@@ -209,7 +212,7 @@ async def get_status(aid: str, user_id: str = "local") -> dict:
 
 
 @router.post("/{aid}/analyze")
-async def analyze(aid: str, background: BackgroundTasks, user_id: str = "local") -> dict:
+async def analyze(aid: str, background: BackgroundTasks, user_id: str | None = None) -> dict:
     """手动触发（或重试）解析。"""
     asset = store.get_asset(aid, owner_user_id=user_id)
     if asset is None:
@@ -234,7 +237,7 @@ async def analyze(aid: str, background: BackgroundTasks, user_id: str = "local")
 
 
 @router.delete("/{aid}")
-async def delete_asset(aid: str, user_id: str = "local") -> dict:
+async def delete_asset(aid: str, user_id: str | None = None) -> dict:
     if not store.delete_asset(aid, owner_user_id=user_id):
         raise HTTPException(404, f"视频不存在或无权限: {aid}")
     return {"deleted": aid}

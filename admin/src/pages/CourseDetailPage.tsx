@@ -7,9 +7,19 @@ import {
   ProgressBar,
   StatusBadge,
 } from "../components/Ui";
-import { courseApi, parseApi } from "../services/api";
+import { courseApi, nodeApi, parseApi } from "../services/api";
 import { ConflictError } from "../services/http";
 import type { AdminCourse, ParseInfo } from "../types";
+
+type NodeItem = {
+  index: number;
+  start: number;
+  end: number;
+  duration: number;
+  title: string;
+  key_point_count: number;
+  visual_relations: string;
+};
 
 export default function CourseDetailPage() {
   const { id = "" } = useParams();
@@ -19,6 +29,7 @@ export default function CourseDetailPage() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [force, setForce] = useState(false);
+  const [nodes, setNodes] = useState<NodeItem[]>([]);
   const timer = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
@@ -26,6 +37,17 @@ export default function CourseDetailPage() {
       const c = await courseApi.get(id);
       setCourse(c);
       setErr("");
+      // 解析完成时加载知识点
+      if (c.last_parse?.status === "READY") {
+        try {
+          const r = await nodeApi.list(id);
+          setNodes(r.nodes ?? []);
+        } catch {
+          setNodes([]);
+        }
+      } else {
+        setNodes([]);
+      }
       return c;
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "加载失败");
@@ -262,8 +284,61 @@ export default function CourseDetailPage() {
           </table>
         </div>
       </div>
+      {/* 知识点 */}
+      {nodes.length > 0 && (
+        <div className="mt-6">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-medium text-gray-800">
+              知识点（{nodes.length}）
+            </h2>
+            <span className="text-xs text-gray-400">
+              图示关系 {nodes.filter((n) => n.visual_relations).length}/{nodes.length}
+              　·　本地 OCR 无法产出图示关系
+            </span>
+          </div>
+          <div className="space-y-2">
+            {nodes.map((n) => (
+              <div
+                key={n.index}
+                className="rounded-lg border border-gray-200 bg-white px-4 py-3"
+              >
+                <div className="flex items-baseline gap-3">
+                  <span className="font-mono text-xs text-gray-400">
+                    #{n.index}
+                  </span>
+                  <span className="font-medium text-gray-900">{n.title}</span>
+                  <span className="ml-auto font-mono text-xs text-gray-400">
+                    {fmtSec(n.start)} – {fmtSec(n.end)}
+                  </span>
+                </div>
+                {n.visual_relations ? (
+                  <div className="mt-1.5 text-xs text-gray-600">
+                    <span className="mr-1 rounded bg-purple-50 px-1.5 py-0.5 text-purple-700">
+                      图示
+                    </span>
+                    {n.visual_relations}
+                  </div>
+                ) : (
+                  <div className="mt-1.5 text-xs text-gray-400">
+                    <span className="mr-1 rounded bg-gray-50 px-1.5 py-0.5">
+                      图示
+                    </span>
+                    无（该页无可识别的图示关系）
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </Layout>
   );
+}
+
+function fmtSec(s: number): string {
+  const m = Math.floor(s / 60);
+  const sec = Math.round(s % 60);
+  return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
 function fmtTime(s: string | null | undefined): string {

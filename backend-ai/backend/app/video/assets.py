@@ -84,8 +84,18 @@ def create_asset(
     size_bytes: int = 0,
     duration: float = 0.0,
     file_hash: str = "",
+    aid: str | None = None,
 ) -> dict[str, Any]:
-    aid = asset_id()
+    """创建资产记录。
+
+    Args:
+        aid: 指定资产 id。**上传接口必须传**——因为它已经用这个 id
+             建好了上传目录（``UPLOAD_DIR / aid``）。不传则内部新生成，
+             会导致数据库 id 与磁盘目录名不一致，后续 ``GET /assets/{id}``
+             全部 404（2026-12-03 修复的真实 bug）。
+    """
+    if not aid:
+        aid = asset_id()
     now = time.time()
     conn = get_conn()
     conn.execute(

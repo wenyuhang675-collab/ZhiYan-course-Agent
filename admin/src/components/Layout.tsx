@@ -5,6 +5,7 @@ const NAV = [
   { to: "/", label: "概览", exact: true },
   { to: "/groups", label: "大课程" },
   { to: "/courses", label: "课程" },
+  { to: "/courses/new", label: "新建课程" },
   { to: "/jobs", label: "解析任务" },
 ];
 
@@ -22,9 +23,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
         <nav className="flex-1 py-3">
           {NAV.map((item) => {
+            // /courses/new 是 /courses 的子路径，用精确匹配避免两项同时高亮
             const active = item.exact
               ? loc.pathname === item.to
-              : loc.pathname.startsWith(item.to);
+              : item.to === "/courses"
+                ? loc.pathname === "/courses" ||
+                  (loc.pathname.startsWith("/courses/") &&
+                    !loc.pathname.startsWith("/courses/new"))
+                : loc.pathname === item.to ||
+                  loc.pathname.startsWith(item.to + "/");
             return (
               <NavLink
                 key={item.to}

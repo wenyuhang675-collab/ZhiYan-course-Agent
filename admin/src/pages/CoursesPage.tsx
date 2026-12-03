@@ -77,6 +77,12 @@ export default function CoursesPage() {
             课程与视频 1:1 绑定。一个视频只能挂在一门课上，避免重复解析覆盖。
           </p>
         </div>
+        <Link
+          to="/courses/new"
+          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        >
+          + 新建课程
+        </Link>
       </div>
 
       {err && <div className="mt-4"><ErrorBox message={err} /></div>}
