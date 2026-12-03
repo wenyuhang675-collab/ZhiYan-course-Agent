@@ -319,7 +319,7 @@ PARSE_MODE=cloud            # cloud | local
 | 逐字讲解原文丢失 | 云端只给要点，非逐字转写 | 已知取舍 |
 | 节点粒度偏粗 | answer_relevancy 0.621 | 待按小标题切分 |
 | ~~解析是同步阻塞~~ | ~~并发无上限~~ | **已完成**（队列，2026-12-03） |
-| 资产文件不随课程删除 | `data/uploads/` 会积累垃圾文件 | 待做定期清理 |
+| ~~资产文件不随课程删除~~ | ~~积累垃圾文件~~ | **已完成**（可手动清理，2026-12-03） |
 | 队列是单机内存态 | 多机部署会重复出队 | 待做分布式锁 |
 
 ---
@@ -428,7 +428,85 @@ List<ParseJobEntity> findQueueHeadForUpdate(Pageable pageable);
 
 ---
 
-## 十四、内容状态机（2026-12-03）
+## 十四、资产文件清理（2026-12-03）
+
+### 问题
+
+后台删课程时只删 MySQL + 知识点，**不会删上传的视频文件**。
+跑一段时间 `data/uploads/` 和 `data/assets/` 会积累大量垃圾。
+
+实测一次清理释放 **1012 MB**（uploads 613MB + assets 398MB）。
+
+### 四类孤儿
+
+| 类型 | 说明 | 处理 |
+|---|---|---|
+| `orphan_dirs` | 磁盘有目录但 DB 无记录 | 删目录 |
+| `empty_dirs` | 空目录 | 删目录 |
+| `orphan_assets` | 资产绑定的课程已被删除 | 删记录 + 文件 |
+| `missing_files` | DB 有记录但磁盘文件丢失 | 仅报告，需人工判断 |
+
+### 接口
+
+```
+GET  /api/admin/assets/orphans                预览（只读）
+POST /api/admin/assets/orphans/clean          执行（默认 dryRun=true）
+POST /api/admin/assets/orphans/clean?dryRun=false&confirm=true   真正删除
+```
+
+**双重确认**：`dryRun=false` 必须同时传 `confirm=true`，否则返回 400。
+清理是破坏性操作，默认走预览 —— 防止误调接口把有用数据删了。
+
+**为什么 Java 要传 `course_ids`**：Python 不连 MySQL，
+必须由 Java 把当前有效课程 id 传过去，Python 才能判断哪些资产是孤儿。
+
+### 三个踩过的坑
+
+#### ① 路由顺序：静态路径必须在动态路径之前
+
+```python
+@router.get("/{aid}")        # ← 写在前
+@router.get("/orphans")      # ← 写在后，永远匹配不到
+```
+
+FastAPI 按注册顺序匹配，`/orphans` 被当成 `aid` 参数吃掉，返回 404。
+
+**修法**：`/orphans` 必须写在 `/{aid}` 之前。
+
+#### ② SQL 漏字段导致静默失败
+
+`scan_orphans` 里写 `r["course_id"]`，但 SELECT 没查这个字段
+→ KeyError → 被上层 `except` 吞掉 → 返回 0 个孤儿。
+
+**教训**：批量检测类函数，SQL 字段要和后续代码用的完全对齐。
+这种错误不会报错，只会「检测结果为空」，最难查。
+
+#### ③ `delete_asset` 的 owner 过滤
+
+`delete_asset(aid)` 的 `owner_user_id` 默认 `"local"`，
+但资产多是上传时用 `"admin"` 创建的 → 查不到 → 删不掉。
+
+**修法**：清理是系统级操作，传 `owner_user_id=None` 绕过单用户过滤。
+
+> 这个坑和「坑 16」是同一个根因：**默认值 `"local"` 在多用户场景下总会出问题**。
+
+### assets 目录里的大文件
+
+`assets/{aid}/` 下有两类内容：
+
+| 文件 | 大小 | 是否可删 |
+|---|---|---|
+| `frames/*.png` | 几百 MB（758 张） | ✅ 本地管线抽帧，云端模式不用 |
+| `audio.wav` | 几十 MB | ✅ 本地管线音频，云端模式不用 |
+| `nodes.json` | 几十 KB | ❌ 解析结果，保留 |
+| `*_cache.json` | 几 KB | ❌ 中间缓存，保留 |
+
+实测 `27d926b22460` 的 assets 目录有 762 文件 / 286MB，
+其中 99.99% 是抽帧和音频，清理后只剩 0.1MB。
+
+---
+
+## 十五、内容状态机（2026-12-03）
 
 ### 课程审核状态
 

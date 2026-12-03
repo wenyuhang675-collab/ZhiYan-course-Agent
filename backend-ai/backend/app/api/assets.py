@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, UploadFile
 
 from ..video import assets as store
 from ..video.assets import (
@@ -178,6 +178,51 @@ async def parsed_courses() -> dict:
             for c in courses
         ],
     }
+
+
+# ---------------------------------------------------------------- 孤儿数据清理（2026-12-03）
+
+
+@router.get("/orphans")
+async def scan_orphans(course_ids: str = Query(
+        "", description="逗号分隔的有效课程 id 列表，用于检测孤儿资产")) -> dict:
+    """扫描孤儿数据（只读）。
+
+    返回四类问题，**不改任何东西**：
+    - orphan_dirs:   磁盘有目录但 DB 无记录（上传失败/测试残留）
+    - empty_dirs:    空目录
+    - missing_files: DB 有记录但磁盘文件丢失
+    - orphan_assets: 资产绑定的课程已被删除（后台删课程不会自动删资产）
+
+    参数 course_ids 由调用方（Java）传入当前有效的课程 id，
+    Python 侧不连 MySQL，无法自己判断哪些课程还在。
+    """
+    valid = None
+    if course_ids.strip():
+        valid = {x.strip() for x in course_ids.split(",") if x.strip()}
+    return store.scan_orphans(valid_course_ids=valid)
+
+
+@router.post("/orphans/clean")
+async def clean_orphans(
+        dry_run: bool = Query(True),
+        course_ids: str = Query(
+            "", description="逗号分隔的有效课程 id 列表")) -> dict:
+    """清理孤儿数据。
+
+    <b>默认 dry_run=true</b>，只返回「将要删什么」，不动文件。
+    确认无误后传 ``dry_run=false`` 才真正执行。
+
+    这是破坏性操作，所以默认走预览 —— 防止误调接口把有用数据删了。
+    """
+    valid = None
+    if course_ids.strip():
+        valid = {x.strip() for x in course_ids.split(",") if x.strip()}
+
+    result = store.clean_orphans(dry_run=dry_run, valid_course_ids=valid)
+    if not dry_run:
+        log.warning("执行孤儿数据清理: %s", result)
+    return result
 
 
 @router.get("/{aid}")

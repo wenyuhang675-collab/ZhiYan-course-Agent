@@ -303,7 +303,7 @@ def save_upload(aid: str, src: Path, filename: str) -> Path:
     return target
 
 
-def delete_asset(aid: str, owner_user_id: str = "local") -> bool:
+def delete_asset(aid: str, owner_user_id: str | None = "local") -> bool:
     """删除资产（记录 + 文件 + 产物）。"""
     asset = get_asset(aid, owner_user_id)
     if asset is None:
@@ -350,4 +350,172 @@ def stats(owner_user_id: str | None = None) -> dict[str, Any]:
     return {
         "total": int(total or 0),
         "by_status": {r["status"]: int(r["c"]) for r in rows},
+    }
+
+# ---------------------------------------------------------------- 孤儿数据清理（2026-12-03）
+
+
+def scan_orphans(valid_course_ids: set[str] | None = None) -> dict[str, Any]:
+    """扫描孤儿数据（只读，不改任何东西）。
+
+    返回四类问题：
+      - orphan_dirs:   磁盘有目录但 DB 无记录（可安全删除）
+      - empty_dirs:    空目录（可安全删除）
+      - missing_files: DB 有记录但磁盘文件丢失（需要修记录）
+      - orphan_assets: 资产绑定的课程已被删除（可安全删除）
+
+    Args:
+        valid_course_ids: 当前有效的课程 id 集合（来自 MySQL）。
+                          为 None 时跳过 orphan_assets 检测。
+
+    安全设计：**只读**。调用方看到结果后决定是否执行清理。
+    """
+    conn = get_conn()
+    # 必须 SELECT course_id —— orphan_assets 检测要用它判断课程是否已删除
+    rows = conn.execute(
+        "SELECT id, course_id, title, size_bytes, original_path FROM video_assets"
+    ).fetchall()
+    db_ids = {r["id"] for r in rows}
+
+    orphan_dirs: list[dict[str, Any]] = []
+    empty_dirs: list[str] = []
+    valid_ids: set[str] = set()
+
+    if UPLOAD_DIR.exists():
+        for d in sorted(UPLOAD_DIR.iterdir()):
+            if not d.is_dir():
+                continue
+            files = [f for f in d.rglob("*") if f.is_file()]
+            total = sum(f.stat().st_size for f in files)
+
+            if d.name in db_ids:
+                valid_ids.add(d.name)
+                continue
+
+            if total == 0:
+                empty_dirs.append(d.name)
+            else:
+                orphan_dirs.append({
+                    "id": d.name,
+                    "size_bytes": total,
+                    "file_count": len(files),
+                    "path": str(d),
+                })
+
+    missing_files = [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "original_path": r["original_path"],
+            "size_bytes": r["size_bytes"] or 0,
+        }
+        for r in rows
+        if r["id"] not in valid_ids
+    ]
+
+    # 第四类：资产绑定的课程已不存在（后台删课程不会自动删资产）
+    # 判定：course_id 不为空，且该课程已不在任何有效课程里。
+    # 这里通过「资产创建后从未被解析成功」+「课程 id 不在已知列表」来推断，
+    # 但 Python 侧不知道 MySQL 的课程列表，所以由调用方传入 valid_course_ids。
+    orphan_assets: list[dict[str, Any]] = []
+    if valid_course_ids is not None:
+        for r in rows:
+            cid = r["course_id"]
+            if cid and cid not in valid_course_ids:
+                orphan_assets.append({
+                    "id": r["id"],
+                    "course_id": cid,
+                    "title": r["title"],
+                    "size_bytes": r["size_bytes"] or 0,
+                })
+
+    total_orphan = (
+        sum(x["size_bytes"] for x in orphan_dirs)
+        + sum(x["size_bytes"] for x in orphan_assets)
+    )
+    return {
+        "orphan_dirs": orphan_dirs,
+        "empty_dirs": empty_dirs,
+        "missing_files": missing_files,
+        "orphan_assets": orphan_assets,
+        "total_assets": len(rows),
+        "orphan_count": len(orphan_dirs) + len(orphan_assets),
+        "orphan_bytes": total_orphan,
+        "orphan_mb": round(total_orphan / 1024 / 1024, 1),
+    }
+
+
+def clean_orphans(dry_run: bool = True,
+                  valid_course_ids: set[str] | None = None) -> dict[str, Any]:
+    """清理孤儿数据。
+
+    Args:
+        dry_run: True 时只返回「将要删什么」，不动文件。
+                 默认 True —— 清理是破坏性操作，必须显式传 False 才执行。
+        valid_course_ids: 当前有效课程 id 集合（来自 MySQL）。
+                          传入才能识别「课程已删除但资产还在」的孤儿。
+
+    返回:
+        清理结果统计
+    """
+    report = scan_orphans(valid_course_ids=valid_course_ids)
+
+    if dry_run:
+        return {
+            "dry_run": True,
+            "will_delete_dirs": [x["id"] for x in report["orphan_dirs"]],
+            "will_delete_empty": report["empty_dirs"],
+            "will_delete_assets": [x["id"] for x in report.get("orphan_assets", [])],
+            "will_free_mb": report["orphan_mb"],
+            "missing_files": len(report["missing_files"]),
+        }
+
+    deleted_dirs = 0
+    freed = 0
+    for item in report["orphan_dirs"]:
+        try:
+            shutil.rmtree(item["path"], ignore_errors=True)
+            deleted_dirs += 1
+            freed += item["size_bytes"]
+        except Exception:  # noqa: BLE001
+            pass
+
+    deleted_empty = 0
+    for name in report["empty_dirs"]:
+        try:
+            shutil.rmtree(UPLOAD_DIR / name, ignore_errors=True)
+            deleted_empty += 1
+        except Exception:  # noqa: BLE001
+            pass
+
+    # 清理 assets 目录里对应的孤儿产物（抽帧/音频）
+    assets_freed = 0
+    if ASSET_DIR.exists():
+        valid = {r["id"] for r in get_conn().execute("SELECT id FROM video_assets").fetchall()}
+        for d in ASSET_DIR.iterdir():
+            if d.is_dir() and d.name not in valid:
+                size = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+                shutil.rmtree(d, ignore_errors=True)
+                assets_freed += size
+
+    # 删除孤儿资产（课程已删除的）
+    # 注意：delete_asset 的 owner_user_id 默认是 "local"，
+    # 但资产多是上传时用 "admin" 创建的，不传 None 会因权限过滤删不掉。
+    # 清理是系统级操作，不该受单个用户归属限制。
+    deleted_assets = 0
+    for item in report.get("orphan_assets", []):
+        try:
+            if delete_asset(item["id"], owner_user_id=None):
+                deleted_assets += 1
+                freed += item["size_bytes"]
+        except Exception:  # noqa: BLE001
+            pass
+
+    return {
+        "dry_run": False,
+        "deleted_dirs": deleted_dirs,
+        "deleted_empty": deleted_empty,
+        "deleted_assets": deleted_assets,
+        "freed_mb": round((freed + assets_freed) / 1024 / 1024, 1),
+        "missing_files": len(report["missing_files"]),
     }

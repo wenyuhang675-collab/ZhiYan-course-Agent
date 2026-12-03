@@ -62,6 +62,8 @@ public class SecurityConfig {
                         // ---------------- 后台：仅管理员 ----------------
                         // 用户与角色管理是最高危操作，只有管理员能碰
                         .requestMatchers("/api/admin/users/**").hasRole("ADMIN")
+                        // 资产清理是破坏性操作（删磁盘文件），只有管理员能碰
+                        .requestMatchers("/api/admin/assets/**").hasRole("ADMIN")
                         // 大课程的增删改会改变整个内容结构
                         .requestMatchers(HttpMethod.POST, "/api/admin/groups/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/admin/groups/**").hasRole("ADMIN")
