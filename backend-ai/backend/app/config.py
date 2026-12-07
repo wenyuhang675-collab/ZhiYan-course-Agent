@@ -23,6 +23,7 @@ MANIFEST_JSON = INDEX_DIR / "manifest.json"
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://127.0.0.1:8326/v1").rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "").strip()
+LLM_MODEL_FALLBACKS = os.getenv("LLM_MODEL_FALLBACKS", "").strip()
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5")
 
 # ---------------------------------------------------------------- 多模态（DashScope）
