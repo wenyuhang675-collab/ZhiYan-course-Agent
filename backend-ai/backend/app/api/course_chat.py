@@ -219,6 +219,22 @@ async def course_chat(
                 yield _sse("citations", citations)
 
             answer = "".join(parts).strip()
+            # 兜底：部分网关/模型在该请求下不逐 token 流式返回（on_chat_model_stream 无事件），
+            # 此时 parts 为空但图状态里已有最终回复。不回填就会「done 的 content 为空」，
+            # 前端看到一条空白回答。与 chat.py 的降级兜底是同一类问题。
+            if not answer:
+                final_msgs = (state.values or {}).get("messages") or []
+                for m in reversed(final_msgs):
+                    raw_content = getattr(m, "content", "")
+                    if isinstance(raw_content, list):
+                        raw_content = "".join(
+                            p.get("text", "") if isinstance(p, dict) else str(p)
+                            for p in raw_content
+                        )
+                    fallback_text = str(raw_content or "").strip()
+                    if fallback_text and getattr(m, "type", "") == "ai":
+                        answer = fallback_text
+                        break
             if answer:
                 message_id = db.add_message(sid, "assistant", answer, citations, tool_events)
             db.touch_session(sid)

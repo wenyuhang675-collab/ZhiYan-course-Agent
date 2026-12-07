@@ -40,13 +40,13 @@ logging:
     org.springframework.security: INFO
 
 # 知识服务（知言 Agent）：视频知识点解析 + 旁听智能体
-# courses 映射按 "slug: 平台课程 UUID" 写，平台课程 id 见 ai_pp.courses 表
+# 知识库 key = 平台课程 UUID（AGENTS.md 红线 3），无需再维护 slug 映射。
+# 早期这里登记过 deadlock / producer-consumer 两条 slug，知识库迁移到 UUID 后
+# 这些映射会把 UUID 反向转成 slug，导致 Python 侧 404（课程不存在: deadlock）。
 zhiyan:
   base-url: http://127.0.0.1:8000
   timeout-seconds: 180
-  courses:
-    deadlock: 8959e440-c534-11f0-bbfe-d4939027e4ff            # 死锁概念
-    producer-consumer: 6720d5d5-c534-11f0-bbfe-d4939027e4ff    # 生产者消费者问题
+  courses: {}
 
 # 解析任务队列（2026-12-03）
 # 关键作用：把「@Async 无上限并发」改成「排队 + 固定 worker 数」

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, TypedDict
 
-from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.config import get_config
 from langgraph.graph import END, START, StateGraph
@@ -239,6 +239,33 @@ def build_course_graph(checkpointer: Any = None, course_id: str = ""):
             outputs.append(ToolMessage(content=body, tool_call_id=tool_call_id, name=name))
         return {"messages": outputs, "citations": citations}
 
+    async def answer_node(state: CourseState) -> dict:
+        """工具轮次耗尽时的强制收尾：不再调工具，直接让模型输出正文。
+
+        为什么需要：should_continue 在 rounds >= MAX_TOOL_ROUNDS 时直接 END，
+        而最后一条 AI 消息往往只带 tool_calls、没有正文，结果 SSE 的
+        done.content 为空，用户看到一条空白回答。
+        """
+        config = get_config() or {}
+        messages = state.get("messages") or []
+        course = nodes.get_course(course_id) or {"title": course_id}
+        seconds = float(state.get("seconds") or 0.0)
+        node = nodes.node_at(course_id, seconds)
+        profile = db.get_profile(user_id=_current_user())
+        system_prompt = _build_system_prompt(course, node, seconds, profile)
+        # 关键：不 bind_tools，强制模型给结论而不是继续请求工具
+        llm = get_chat_model().bind_tools([])
+        response = await llm.ainvoke(
+            [
+                SystemMessage(content=system_prompt),
+                *messages[-12:],
+                HumanMessage(
+                    content="请基于上面已经查到的内容直接回答我的问题，不要再调用工具。"
+                ),
+            ]
+        )
+        return {"messages": [response]}
+
     def should_continue(state: CourseState) -> str:
         messages = state.get("messages") or []
         last = messages[-1] if messages else None
@@ -247,12 +274,17 @@ def build_course_graph(checkpointer: Any = None, course_id: str = ""):
         rounds = sum(
             1 for m in messages if isinstance(m, AIMessage) and getattr(m, "tool_calls", None)
         )
-        return END if rounds >= MAX_TOOL_ROUNDS else "tools"
+        # 工具轮次用尽 → 走收尾节点生成正文，而不是直接 END 留下空回答
+        return "answer" if rounds >= MAX_TOOL_ROUNDS else "tools"
 
     builder = StateGraph(CourseState)
     builder.add_node("agent", agent_node)
     builder.add_node("tools", tools_node)
+    builder.add_node("answer", answer_node)
     builder.add_edge(START, "agent")
-    builder.add_conditional_edges("agent", should_continue, {"tools": "tools", END: END})
+    builder.add_conditional_edges(
+        "agent", should_continue, {"tools": "tools", "answer": "answer", END: END}
+    )
     builder.add_edge("tools", "agent")
+    builder.add_edge("answer", END)
     return builder.compile(checkpointer=checkpointer)
