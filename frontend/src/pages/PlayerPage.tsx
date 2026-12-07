@@ -4,7 +4,6 @@ import { useGetCourseByIdQuery, useUpdateProgressMutation } from "../services/co
 import { useAppDispatch } from "../store/hooks";
 import { setCurrentCourse, setProgress } from "../features/player/playerSlice";
 import CourseAIAssistant from "../components/CourseAIAssistant";
-import NodeTimeline from "../components/NodeTimeline";
 import { aiApi, type VideoNodeBrief } from "../services/aiApi";
 import { ChevronRightIcon, ClockIcon, UserIcon } from "../shared/icons";
 import { Skeleton } from "../shared/ui";
@@ -105,11 +104,8 @@ const PlayerPage = () => {
       <div className="space-y-5" aria-busy="true">
         <span className="sr-only">课程加载中</span>
         <Skeleton className="h-20 w-full" />
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-4">
-            <Skeleton className="aspect-video w-full" />
-            <Skeleton className="h-36 w-full" />
-          </div>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <Skeleton className="aspect-video w-full" />
           <Skeleton className="h-[560px] w-full" />
         </div>
       </div>
@@ -184,14 +180,16 @@ const PlayerPage = () => {
         </div>
       ) : (
         /**
-         * 三栏布局：
-         * - <1024px：上下堆叠（视频 → 时间轴 → AI 助手），不使用 fixed 定位
-         * - lg：视频 + 时间轴在左，助手在右
-         * - xl：时间轴 | 视频 | 助手 完整三栏
+         * 两栏布局：视频区域尽量大，右侧一个面板容纳「知识点 + 助手」。
+         * - <1024px：上下堆叠（视频 → 助手）
+         * - lg 以上：视频在左（占满剩余宽度），助手在右
+         *
+         * 节点时间轴不再单独占一列 —— 它被收进助手面板（见 CourseAIAssistant），
+         * 因为「看知识点」和「问助手」是同一个学习动作，拆成两栏会把视频挤窄。
          */
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* 视频 */}
-          <div className="order-1 overflow-hidden rounded-xl border border-border bg-card p-2 sm:p-3 lg:col-start-1 lg:row-start-1 xl:col-start-2">
+          <div className="order-1 overflow-hidden rounded-xl border border-border bg-card p-2 sm:p-3">
             <video
               ref={videoRef}
               className="aspect-video w-full rounded-lg bg-black"
@@ -227,25 +225,16 @@ const PlayerPage = () => {
             </div>
           </div>
 
-          {/* 节点时间轴 */}
-          <div className="order-2 h-[320px] lg:col-start-1 lg:row-start-2 lg:h-[300px] xl:col-start-1 xl:row-start-1 xl:h-[calc(100vh-10rem)] xl:sticky xl:top-6">
-            <NodeTimeline
-              nodes={nodes}
-              seconds={currentSeconds}
-              onSeek={seekTo}
-              isLoading={nodesLoading}
-              error={nodesError}
-            />
-          </div>
-
-          {/* AI 助手 */}
-          <div className="order-3 h-[560px] lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-[calc(100vh-8rem)] xl:col-start-3 xl:row-start-1">
+          {/* 右侧：知识点时间轴 + AI 助手融合在一个面板里 */}
+          <div className="order-2 lg:sticky lg:top-6 lg:h-[calc(100vh-8rem)]">
             <CourseAIAssistant
               courseId={courseId}
               seconds={currentSeconds}
               onSeek={seekTo}
               courseTitle={course.title}
               nodes={nodes}
+              nodesLoading={nodesLoading}
+              nodesError={nodesError}
             />
           </div>
         </div>

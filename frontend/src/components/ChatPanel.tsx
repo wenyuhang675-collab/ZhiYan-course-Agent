@@ -36,6 +36,8 @@ interface Props {
   /** 顶栏右侧额外插槽（如课程助手的「笔记 N」按钮） */
   headerExtra?: React.ReactNode;
   className?: string;
+  /** 平台课程名，用于生成更贴合的空态建议（跨课程模式） */
+  suggestionsFromCourses?: string[];
 }
 
 const SUGGESTIONS: Record<'summary' | 'course', string[]> = {
@@ -50,7 +52,8 @@ export default function ChatPanel({
   onSeek,
   onSaveNote,
   headerExtra,
-  className = ''
+  className = '',
+  suggestionsFromCourses
 }: Props) {
   const [banner, setBanner] = useState('');
   const [input, setInput] = useState('');
@@ -100,6 +103,20 @@ export default function ChatPanel({
   }, [snapshot.version]);
 
   const busy = runtime.messages.some((m) => m.status?.type === 'running');
+
+  // 用真实课程名生成建议，比写死的通用问句更有指向性；
+  // 课程太少时退回默认建议，避免一屏只有两个按钮。
+  const suggestions = useMemo(() => {
+    const names = (suggestionsFromCourses ?? []).filter(Boolean);
+    if (mode !== 'summary' || names.length < 2) return undefined;
+    const pick = names.slice(0, 2);
+    return [
+      `《${pick[0]}》主要讲了什么？`,
+      `《${pick[1]}》的重点是什么？`,
+      '哪门课讲过 PV 操作？在第几分钟？',
+      '我的笔记里记过什么？'
+    ];
+  }, [mode, suggestionsFromCourses]);
 
   const send = (text: string) => {
     const content = text.trim();
@@ -212,22 +229,31 @@ export default function ChatPanel({
         className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
       >
         {runtime.messages.length === 0 && (
-          <div className="rounded-xl border border-border bg-muted/50 p-4">
-            <p className="text-sm leading-relaxed text-foreground">
+          <div className="mx-auto max-w-2xl px-2 py-8">
+            <div className="flex items-center gap-2">
+              <SparkIcon className="h-5 w-5 text-accent" aria-hidden="true" />
+              <h3 className="text-base font-semibold text-foreground">
+                {mode === 'summary' ? '有什么想学的？' : '边看边问'}
+              </h3>
+            </div>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               {mode === 'summary'
-                ? '我是这个平台的 AI 学习助手，能横跨所有课程帮你找内容、翻笔记、看进度。'
-                : '我是这门课的陪读助手。你在视频里看到哪，我就知道哪 —— 问「这里讲的什么」都行。'}
+                ? '我可以跨课程找知识点、翻你的笔记、看学习进度。'
+                : '你在视频里看到哪，我就知道哪 —— 问「这里讲的什么」都行。'}
             </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {SUGGESTIONS[mode].map((q) => (
+            <div className="mt-4 grid gap-2 lg:grid-cols-2">
+              {(suggestions ?? SUGGESTIONS[mode]).map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => send(q)}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-xs text-muted-foreground transition-colors duration-fast ease-out hover:border-accent hover:text-accent"
+                  className="group flex items-start justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left text-xs leading-relaxed text-muted-foreground transition-all duration-fast ease-out hover:-translate-y-0.5 hover:border-accent hover:text-accent hover:shadow-sm"
                 >
-                  <span>{q}</span>
-                  <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">{q}</span>
+                  <ChevronRightIcon
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-transform duration-fast group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </button>
               ))}
             </div>
@@ -327,16 +353,7 @@ function MessageRow({
   return (
     <div className="space-y-2">
       {tools.map((t, i) => (
-        <div
-          key={i}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground"
-        >
-          <CheckIcon className="h-3 w-3 text-success" aria-hidden="true" />
-          <span className="font-medium">{String(t?.name || '工具')}</span>
-          {t?.latency_ms != null && (
-            <span className="tabular-nums">{String(t.latency_ms)}ms</span>
-          )}
-        </div>
+        <ToolCard key={i} tool={t} />
       ))}
 
       {reasoning && (
@@ -409,6 +426,87 @@ function MessageRow({
           <NoteIcon className="h-3 w-3" aria-hidden="true" />
           存为笔记
         </button>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ 工具调用卡片 */
+
+/** 工具中文名：直接展示 name 对用户没意义，映射成「它在做什么」。 */
+const TOOL_LABELS: Record<string, string> = {
+  search_nodes: '检索知识点',
+  list_outline: '读取课程大纲',
+  save_learning_note: '记录学习笔记',
+  get_learning_profile: '读取学习画像',
+  list_all_courses: '列出平台课程',
+  search_all_courses: '跨课程检索',
+  search_my_notes: '检索我的笔记',
+  get_my_profile: '读取学习画像',
+  get_course_outline: '读取课程大纲'
+};
+
+function ToolCard({ tool }: { tool?: Record<string, unknown> }) {
+  const [open, setOpen] = useState(false);
+  const name = String(tool?.name || '');
+  const label = TOOL_LABELS[name] || name || '调用工具';
+  const done = tool?.ok !== undefined;
+  const failed = tool?.ok === false;
+  const query = tool?.args && typeof tool.args === 'object'
+    ? String((tool.args as Record<string, unknown>).query ?? '')
+    : '';
+  const latency = tool?.latency_ms;
+  const preview = tool?.preview ? String(tool.preview) : '';
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-fast ease-out hover:bg-muted/60"
+      >
+        {failed ? (
+          <AlertIcon className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
+        ) : done ? (
+          <CheckIcon className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
+        ) : (
+          <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-[1.5px] border-accent border-t-transparent" />
+        )}
+        <span className="shrink-0 text-xs font-medium text-foreground">{label}</span>
+        {query && (
+          <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+            「{query}」
+          </span>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {typeof latency === 'number' && (
+            <span className="text-[10px] tabular-nums text-muted-foreground">{latency}ms</span>
+          )}
+          {open ? (
+            <ChevronDownIcon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+          ) : (
+            <ChevronRightIcon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+          )}
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-1.5 border-t border-border bg-card px-3 py-2">
+          {query && (
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">检索词：</span>
+              {query}
+            </p>
+          )}
+          {preview && (
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/60 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
+              {preview}
+            </pre>
+          )}
+          {!query && !preview && (
+            <p className="text-[11px] text-muted-foreground">（无参数与返回内容）</p>
+          )}
+        </div>
       )}
     </div>
   );

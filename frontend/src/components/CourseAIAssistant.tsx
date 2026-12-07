@@ -1,14 +1,23 @@
 /**
  * 播放页课程旁听助手。
  *
- * 只保留「当前播放到哪个知识点」的定位逻辑与笔记面板；
- * 对话 UI / 会话持久化 / 重试兜底全部交给共享的 ChatPanel。
+ * 一个面板里融合两件事：
+ *  - 上半部分：本节课知识点列表（点击跳转，随播放高亮当前节点）
+ *  - 下半部分：对话（会话持久化 / 重试兜底 / 工具卡片，全部交给 ChatPanel）
+ *
+ * 为什么合并：知识点和对话是同一个学习动作，拆成两栏会把视频挤得很窄。
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChatPanel from './ChatPanel';
-import { aiApi, fmtTime, type NodeDetail, type StudyNote, type VideoNodeBrief } from '../services/aiApi';
-import { ChevronRightIcon, NoteIcon } from '../shared/icons';
-import { EmptyState } from '../shared/ui';
+import {
+  aiApi,
+  fmtTime,
+  type NodeDetail,
+  type StudyNote,
+  type VideoNodeBrief
+} from '../services/aiApi';
+import { AlertIcon, ChevronDownIcon, NoteIcon, TimelineIcon } from '../shared/icons';
+import { EmptyState, Skeleton } from '../shared/ui';
 
 interface Props {
   courseId: string;
@@ -17,6 +26,8 @@ interface Props {
   courseTitle?: string;
   /** 上层已拉取的知识点：传入后组件不再重复请求 */
   nodes?: VideoNodeBrief[];
+  nodesLoading?: boolean;
+  nodesError?: string;
 }
 
 /** 本地二分查找：秒数落在哪个知识点里（不发请求）。 */
@@ -41,27 +52,31 @@ export default function CourseAIAssistant({
   courseId,
   seconds,
   onSeek,
-  nodes: nodesProp
+  nodes: nodesProp,
+  nodesLoading = false,
+  nodesError
 }: Props) {
   const [fetchedNodes, setFetchedNodes] = useState<VideoNodeBrief[]>([]);
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [view, setView] = useState<'chat' | 'notes'>('chat');
   const [node, setNode] = useState<NodeDetail | null>(null);
   const [toast, setToast] = useState('');
+  const [outlineOpen, setOutlineOpen] = useState(true);
 
   const nodeIdxRef = useRef<number>(-1);
-  // 进度对齐请求序号，防止并发响应乱序覆盖
   const nodeSeqRef = useRef<number>(0);
 
-  // 上层传了节点就直接用，避免同一份数据请求两遍
   const nodes = nodesProp ?? fetchedNodes;
+  const loading = nodesProp ? nodesLoading : nodesLoading || false;
+
+  const activeIndex = useMemo(() => findNodeIndex(nodes, seconds), [nodes, seconds]);
 
   const showToast = (text: string) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 1800);
   };
 
-  // ---- 初始化：拉知识点列表（未由上层提供时）+ 笔记 ----
+  // ---- 初始化：拉知识点（未由上层提供时）+ 笔记 ----
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -93,7 +108,6 @@ export default function CourseAIAssistant({
     nodeIdxRef.current = idx;
     const brief = nodes[idx];
     if (!brief) return;
-    // 快速拖动进度条时会有多个 nodeAt 并发，用序号丢弃过期响应
     const seq = ++nodeSeqRef.current;
     void (async () => {
       try {
@@ -151,88 +165,145 @@ export default function CourseAIAssistant({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      {view === 'chat' ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          {/* 当前节点上下文条：告诉用户「助手现在知道你在看哪里」 */}
-          <div className="flex items-center gap-2 border-b border-border bg-muted px-4 py-2 text-xs">
-            <span className="shrink-0 rounded bg-card px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-              {node ? `${fmtTime(node.start)}–${fmtTime(node.end)}` : '--:--'}
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      {/* 知识点大纲：折叠式，不展开时只占一行 */}
+      <div className="shrink-0 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <button
+          type="button"
+          onClick={() => setOutlineOpen((v) => !v)}
+          aria-expanded={outlineOpen}
+          className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left transition-colors duration-fast ease-out hover:bg-muted/40"
+        >
+          <TimelineIcon className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <span className="text-sm font-semibold text-foreground">知识点</span>
+          <span className="text-xs text-muted-foreground">
+            {nodes.length > 0 && activeIndex >= 0
+              ? `${activeIndex + 1} / ${nodes.length}`
+              : `${nodes.length} 个`}
+          </span>
+          {node && (
+            <span className="ml-auto mr-1 min-w-0 flex-1 truncate text-right text-[11px] text-muted-foreground">
+              {node.title}
             </span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">
-              {node?.title || '正在定位知识点…'}
-            </span>
-          </div>
-          <div className="min-h-0 flex-1">
-            <ChatPanel
-              mode="course"
-              courseId={courseId}
-              seconds={seconds}
-              onSeek={onSeek}
-              onSaveNote={(content) => void saveNote(content)}
-              headerExtra={headerExtra}
-              className="rounded-none border-0 shadow-none"
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <button
-              type="button"
-              onClick={() => setView('chat')}
-              className="text-xs font-medium text-accent transition-opacity hover:opacity-70"
-            >
-              ← 返回对话
-            </button>
-            <span className="text-xs text-muted-foreground">共 {notes.length} 条</span>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            {notes.length === 0 ? (
-              <EmptyState
-                compact
-                icon={<NoteIcon className="h-5 w-5" />}
-                title="还没有笔记"
-                description="对话时点「存为笔记」，或存下某个知识点的总结。"
-              />
-            ) : (
-              <div className="space-y-2">
-                {notes.map((n) => (
-                  <div key={n.id} className="rounded-lg border border-border p-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                        {n.title || '(无标题)'}
-                      </span>
-                      {n.anchor_seconds != null && (
-                        <button
-                          type="button"
-                          onClick={() => onSeek(n.anchor_seconds as number)}
-                          className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-accent transition-colors duration-fast ease-out hover:bg-accent-soft"
-                        >
-                          {fmtTime(n.anchor_seconds)} 跳转
-                        </button>
-                      )}
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-muted-foreground">
-                      {n.content.length > 180 ? `${n.content.slice(0, 180)}…` : n.content}
-                    </p>
-                  </div>
+          )}
+          <ChevronDownIcon
+            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast ${
+              outlineOpen ? '' : '-rotate-90'
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {outlineOpen && (
+          <div className="max-h-56 overflow-y-auto border-t border-border px-2 py-1.5">
+            {loading && !nodes.length && (
+              <div className="space-y-1.5 p-1">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-8 w-full" />
                 ))}
               </div>
             )}
+            {nodesError && !nodes.length && (
+              <div className="flex items-start gap-2 px-2 py-2 text-[11px] leading-relaxed text-warning">
+                <AlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{nodesError}</span>
+              </div>
+            )}
+            {!loading && !nodes.length && !nodesError && (
+              <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                这节课还没有知识点，解析完成后会自动出现
+              </p>
+            )}
+            {nodes.map((n, i) => {
+              const active = i === activeIndex;
+              return (
+                <button
+                  key={`${n.index}-${n.start}`}
+                  type="button"
+                  onClick={() => onSeek(n.start)}
+                  aria-current={active ? 'true' : undefined}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-fast ease-out ${
+                    active ? 'bg-accent-soft text-accent' : 'text-muted-foreground hover:bg-muted/60'
+                  }`}
+                >
+                  <span
+                    className={`shrink-0 rounded px-1 py-0.5 font-mono text-[10px] tabular-nums ${
+                      active ? 'bg-card text-accent' : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {fmtTime(n.start)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-xs">{n.title}</span>
+                  {active && (
+                    <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-accent" />
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <div className="border-t border-border p-2">
-            <button
-              type="button"
-              onClick={() => setView('chat')}
-              className="inline-flex w-full items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-xs text-muted-foreground transition-colors duration-fast ease-out hover:text-accent"
-            >
-              回到对话
-              <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+        )}
+      </div>
+
+      {/* 对话 / 笔记 */}
+      <div className="min-h-0 flex-1">
+        {view === 'chat' ? (
+          <ChatPanel
+            mode="course"
+            courseId={courseId}
+            seconds={seconds}
+            onSeek={onSeek}
+            onSaveNote={(content) => void saveNote(content)}
+            headerExtra={headerExtra}
+          />
+        ) : (
+          <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <div className="flex items-center justify-between border-b border-border px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setView('chat')}
+                className="text-xs font-medium text-accent transition-opacity hover:opacity-70"
+              >
+                ← 返回对话
+              </button>
+              <span className="text-xs text-muted-foreground">共 {notes.length} 条</span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              {notes.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={<NoteIcon className="h-5 w-5" />}
+                  title="还没有笔记"
+                  description="对话时点「存为笔记」，或存下某个知识点的总结。"
+                />
+              ) : (
+                <div className="space-y-2">
+                  {notes.map((n) => (
+                    <div key={n.id} className="rounded-lg border border-border p-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                          {n.title || '(无标题)'}
+                        </span>
+                        {n.anchor_seconds != null && (
+                          <button
+                            type="button"
+                            onClick={() => onSeek(n.anchor_seconds as number)}
+                            className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-accent transition-colors duration-fast ease-out hover:bg-accent-soft"
+                          >
+                            {fmtTime(n.anchor_seconds)} 跳转
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-muted-foreground">
+                        {n.content.length > 180 ? `${n.content.slice(0, 180)}…` : n.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {toast && (
         <div
