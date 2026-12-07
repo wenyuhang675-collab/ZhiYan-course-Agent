@@ -382,9 +382,21 @@ export class ChatRuntime {
               this.opts.onErrorBanner?.(message);
               break;
             }
-            case 'done':
+            case 'done': {
               gotDone = true;
+              // 旁听接口不逐 token 推送，而是在 done.content 里一次性给全文；
+              // 若前面没收到任何 token，就用它补上，否则回答会「凭空消失」。
+              const fullContent = String(data.content || '');
+              const msg = this.messages.find((m) => m.id === asstId);
+              if (msg && fullContent) {
+                const hasText = msg.parts.some((p) => p.type === 'text' && (p.text || '').trim());
+                if (!hasText) {
+                  msg.parts.unshift({ type: 'text', text: fullContent });
+                  this.emit();
+                }
+              }
               break;
+            }
             default:
               break;
           }

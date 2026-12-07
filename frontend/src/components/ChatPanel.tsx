@@ -82,17 +82,22 @@ export default function ChatPanel({
     [mode, courseId]
   );
 
-  useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
+  const snapshot = useSyncExternalStore(runtime.subscribe, runtime.getSnapshot, runtime.getSnapshot);
 
   const listRef = useRef<HTMLDivElement | null>(null);
+  // 用户向上翻阅历史时不打扰；只有贴近底部才自动跟随
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
     void runtime.init();
   }, [runtime]);
 
   useEffect(() => {
+    if (!stickToBottomRef.current) return;
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [runtime.messages.length]);
+    // 依赖 snapshot.version：流式 token 追加时 messages.length 不变，
+    // 只靠长度会导致长回答滚动跟不上，内容「看不见」。
+  }, [snapshot.version]);
 
   const busy = runtime.messages.some((m) => m.status?.type === 'running');
 
@@ -197,7 +202,15 @@ export default function ChatPanel({
       )}
 
       {/* 消息区 */}
-      <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          // 距底部 80px 内视为「贴底」，此时才自动跟随新内容
+          stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+      >
         {runtime.messages.length === 0 && (
           <div className="rounded-xl border border-border bg-muted/50 p-4">
             <p className="text-sm leading-relaxed text-foreground">
