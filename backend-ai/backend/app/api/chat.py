@@ -193,6 +193,28 @@ async def chat_stream(
                     )
 
             state = await graph.aget_state(config)
+            # 检查是否有降级标记（agent_node 写进 messages 的 additional_kwargs）
+            final_ai = next(
+                (m for m in reversed((state.values or {}).get("messages", []))
+                 if hasattr(m, "additional_kwargs")), None
+            )
+            degraded = False
+            if final_ai is not None:
+                kw = getattr(final_ai, "additional_kwargs", {}) or {}
+                if kw.get("_degraded") or kw.get("_fallback_from"):
+                    degraded = True
+                    yield _sse("fallback", {
+                        "from": kw.get("_fallback_from", "primary"),
+                        "to": kw.get("_fallback_to", "备用模型"),
+                        "message": "主模型繁忙，已切换到备用模型，回答可能较简略",
+                    })
+                # 降级回答走的是非流式 ainvoke，不会触发 on_chat_model_stream，
+                # 所以 parts 为空——必须在这里显式补上文本，否则用户看不到回答且不会入库。
+                if degraded:
+                    degraded_text = getattr(final_ai, "content", "") or ""
+                    if degraded_text:
+                        parts.append(degraded_text)
+                        yield _sse("token", {"text": degraded_text})
             state_cites = (state.values or {}).get("citations") or []
             if state_cites and len(state_cites) > len(citations):
                 citations = state_cites
