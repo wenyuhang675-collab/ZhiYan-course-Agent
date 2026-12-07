@@ -20,6 +20,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
 from ..agent.course_agent import _fmt_time, build_course_graph
+from ..agent.tools import normalize_tool_name
 from ..memory import store as db
 from ..video import index as node_index
 from ..video import store as nodes
@@ -175,17 +176,19 @@ async def course_chat(
                         parts.append(delta)
                         yield _sse("token", {"text": delta})
 
-                elif kind == "on_tool_start" and graph_node == "tools":
-                    name = event.get("name", "")
+                elif kind == "on_tool_start" and graph_node != "answer":
+                    # 不按 graph_node == "tools" 判断：LangGraph 的 on_tool_start
+                    # 元数据里 langgraph_node 指向发起调用的节点（agent），
+                    # 用 tools 匹配会永远不成立，工具卡片就永远不显示。
+                    name = normalize_tool_name(event.get("name", ""), ("search_nodes", "list_outline", "save_learning_note", "get_learning_profile"))
                     tool_id = event.get("run_id", name)
                     tool_start[tool_id] = time.perf_counter()
                     yield _sse(
                         "tool_call", {"id": tool_id, "name": name, "args": data.get("input") or {}}
                     )
 
-                elif kind == "on_tool_end" and graph_node == "tools":
-                    name = event.get("name", "")
-                    tool_id = event.get("run_id", name)
+                elif kind == "on_tool_end" and graph_node != "answer":
+                    name = normalize_tool_name(event.get("name", ""), ("search_nodes", "list_outline", "save_learning_note", "get_learning_profile"))
                     elapsed = int(
                         (time.perf_counter() - tool_start.get(tool_id, time.perf_counter())) * 1000
                     )

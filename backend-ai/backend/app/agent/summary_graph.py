@@ -17,7 +17,7 @@ from .llm import get_chat_model
 from .prompts import SUMMARY_PROMPT
 from .summary_agent import build_summary_prompt
 from .summary_tools import SUMMARY_TOOL_REGISTRY, SUMMARY_TOOLS
-from .tools import split_citations
+from .tools import normalize_tool_name, split_citations
 
 
 class SummaryState(TypedDict, total=False):
@@ -92,7 +92,7 @@ async def summary_tools_node(state: SummaryState) -> dict:
     outputs: list[ToolMessage] = []
 
     for call in calls:
-        name = call.get("name", "")
+        name = normalize_tool_name(call.get("name", ""), SUMMARY_TOOL_REGISTRY)
         args = call.get("args") or {}
         tool_call_id = call.get("id", "")
         tool = SUMMARY_TOOL_REGISTRY.get(name)

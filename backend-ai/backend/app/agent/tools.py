@@ -16,6 +16,31 @@ from .llm import get_chat_model
 CITATION_MARKER = "\n<<CIT>>"
 
 
+def normalize_tool_name(name: str, known: dict | list | set) -> str:
+    """纠正流式解析导致的工具名重复拼接。
+
+    LangChain 1.7.x 在 streaming=True 时，会把工具名累加到同一个 delta 上，
+    实测得到 'search_nodessearch_nodes'（原名的两倍），导致 registry 查不到、
+    模型收到「未知工具」后放弃调用 —— 表现就是 UI 里永远看不到工具卡片。
+    这里按「已知工具名」做幂等收敛：重复 n 次就折回一次。
+    """
+    candidates = list(known.keys()) if isinstance(known, dict) else list(known)
+    if not name:
+        return name
+    if name in candidates:
+        return name
+    for cand in candidates:
+        if not cand:
+            continue
+        # 名字由该工具名重复若干次拼接而成
+        if name == cand * (len(name) // len(cand)) and len(name) % len(cand) == 0:
+            return cand
+        # 兜底：以已知名开头且包含重复片段
+        if name.startswith(cand) and name.count(cand) >= 2:
+            return cand
+    return name
+
+
 def _format_hits(hits: list[dict]) -> str:
     if not hits:
         return "（知识库中没有检索到相关片段）"

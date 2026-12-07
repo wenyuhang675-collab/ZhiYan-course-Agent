@@ -22,7 +22,7 @@ from ..memory import store as db
 from ..video import index as node_index
 from ..video import store as nodes
 from .llm import get_chat_model
-from .tools import CITATION_MARKER, split_citations
+from .tools import CITATION_MARKER, normalize_tool_name, split_citations
 
 SYSTEM_PROMPT = """你是「知言」，正在陪学生观看课程《{course_title}》的视频。
 
@@ -214,7 +214,7 @@ def build_course_graph(checkpointer: Any = None, course_id: str = ""):
         citations = list(state.get("citations") or [])
         outputs: list[ToolMessage] = []
         for call in calls:
-            name = call.get("name", "")
+            name = normalize_tool_name(call.get("name", ""), tool_registry)
             args = call.get("args") or {}
             tool_call_id = call.get("id", "")
             impl = tool_registry.get(name)
