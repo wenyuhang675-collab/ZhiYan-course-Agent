@@ -233,6 +233,56 @@ public class ZhiyanAiController {
                 .body(stream);
     }
 
+    // ---------------------------------------------------------------- 会话（持久记忆）
+
+    /** 列出当前用户的会话（Python 侧已按 X-User-Id 隔离）。 */
+    @GetMapping("/sessions")
+    public ResponseEntity<?> listSessions(jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.get("/api/sessions", null, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            return ResponseEntity.status(502).body(Map.of("sessions", java.util.List.of(), "error", e.getMessage()));
+        }
+    }
+
+    /** 新建会话；title / course_id 可选。 */
+    @PostMapping("/sessions")
+    public ResponseEntity<?> createSession(@RequestBody(required = false) Map<String, Object> body,
+                                           jakarta.servlet.http.HttpServletRequest request) {
+        Map<String, Object> payload = body == null ? new LinkedHashMap<>() : new LinkedHashMap<>(body);
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.post("/api/sessions", payload, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** 拉某会话的消息历史。 */
+    @GetMapping("/sessions/{sessionId}/messages")
+    public ResponseEntity<?> sessionMessages(@PathVariable String sessionId,
+                                             jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.get("/api/sessions/" + sessionId + "/messages", null, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            return ResponseEntity.status(502).body(Map.of("messages", java.util.List.of(), "error", e.getMessage()));
+        }
+    }
+
+    /** 删除会话（Python 侧会校验归属，非本人返回 404）。 */
+    @DeleteMapping("/sessions/{sessionId}")
+    public ResponseEntity<?> deleteSession(@PathVariable String sessionId,
+                                           jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.delete("/api/sessions/" + sessionId, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // ---------------------------------------------------------------- 笔记
 
     @GetMapping("/notes")
