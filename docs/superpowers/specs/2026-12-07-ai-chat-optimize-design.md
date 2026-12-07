@@ -104,17 +104,24 @@ interface ChatSession {
 | 会话列表 | 后端 API（新增 list 接口） | 新建/切换/重命名/删除 |
 | 摘要 / 画像 | 后端 SQLite（已有） | 长期记忆，不搬前端 |
 
-### 4.3 后端需新增的 HTTP 路由
+### 4.3 后端 HTTP 路由（核查修正）
 
-走现有 `/api/ai/**` 代理，Python FastAPI：
-
+**Python 侧已完整存在**（`backend-ai/backend/app/api/sessions.py`）：
 ```
-GET    /api/ai/sessions                  列出当前用户会话
-GET    /api/ai/sessions/{id}/messages    拉某会话历史消息
-DELETE /api/ai/sessions/{id}             删除会话
+GET    /api/sessions                     列出当前用户会话
+POST   /api/sessions                     新建会话
+GET    /api/sessions/{id}/messages       拉某会话历史消息
+DELETE /api/sessions/{id}                删除会话
 ```
+`user_id` 从 `X-User-Id` 头取。底层函数 `create_session / add_message / list_messages / delete_session / list_sessions` 在 `memory/store.py` 已存在。
 
-`user_id` 从 `X-User-Id` 头取（Java 已透传）。底层函数 `create_session / add_message / list_messages / delete_session / list_sessions` 在 `memory/store.py` 已存在，只需暴露路由。
+**真正缺的是 Java 代理层**：`ZhiyanAiController` 当前没有 `/api/ai/sessions/**` 路由，需在 `ZhiyanService` 已有 `get/post/delete` 转发能力上补 4 个代理方法：
+```
+GET    /api/ai/sessions                  → /api/sessions
+POST   /api/ai/sessions                  → /api/sessions
+GET    /api/ai/sessions/{id}/messages    → /api/sessions/{id}/messages
+DELETE /api/ai/sessions/{id}             → /api/sessions/{id}
+```
 
 ### 4.4 恢复流程
 
@@ -229,7 +236,7 @@ DELETE /api/ai/sessions/{id}             删除会话
 
 | 阶段 | 内容 | 验证 |
 |---|---|---|
-| P1 | 后端补 sessions 路由 + 错误码标准化 | curl 验证 list/messages/delete |
+| P1 | Java 代理补 sessions 路由（Python 已有）+ 错误码标准化 | curl 验证 list/messages/delete |
 | P2 | 后端模型降级链 + mock 测试 | 模拟 429 验证降级与重试次数 |
 | P3 | 前端 chatRuntime（ExternalStore + SSE adapter + 会话持久化） | 刷新恢复、切换会话、自动重试 |
 | P4 | ChatPanel UI（assistant-ui primitives + 自定义 part + 视觉） | 两入口视觉一致、特色功能保留 |
