@@ -12,12 +12,15 @@
  */
 import type { ChatSession, StoredMessage } from '../services/chatSessionApi';
 import { chatSessionApi, readSessionId, writeSessionId } from '../services/chatSessionApi';
+import type { QuizPayload } from '../services/quizApi';
 
 export interface ChatPart {
-  type: 'text' | 'reasoning' | 'tool' | 'citation';
+  type: 'text' | 'reasoning' | 'tool' | 'citation' | 'quiz';
   text?: string;
   tool?: Record<string, unknown>;
   citation?: Record<string, unknown>;
+  /** 练习题数据（后端 quiz 事件） */
+  quiz?: QuizPayload;
 }
 
 export interface ChatMessage {
@@ -367,6 +370,14 @@ export class ChatRuntime {
                 this.addPart(asstId, { type: 'citation', citation: c }, 'push'),
               );
               break;
+            case 'quiz': {
+              // 练习题：单独成一个 part，前端渲染成可作答的卡片
+              const quiz = data as unknown as QuizPayload;
+              if (quiz && Array.isArray(quiz.questions) && quiz.questions.length) {
+                this.addPart(asstId, { type: 'quiz', quiz }, 'push');
+              }
+              break;
+            }
             case 'fallback':
               this.opts.onFallback?.(data as { from: string; to: string; message: string });
               break;

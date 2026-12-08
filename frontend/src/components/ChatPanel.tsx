@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import AssistantMarkdown from './AssistantMarkdown';
+import QuizCard from './QuizCard';
 import { ChatRuntime, type ChatMessage } from '../chat/runtime';
 import { sessionKey } from '../services/chatSessionApi';
 import { fmtTime } from '../services/aiApi';
@@ -264,6 +265,7 @@ export default function ChatPanel({
           <MessageRow
             key={m.id}
             msg={m}
+            sessionId={runtime.sessionId}
             onRetry={() => runtime.retry(m.id)}
             onSeek={onSeek}
             onSaveNote={onSaveNote}
@@ -321,11 +323,13 @@ export default function ChatPanel({
 
 function MessageRow({
   msg,
+  sessionId,
   onRetry,
   onSeek,
   onSaveNote
 }: {
   msg: ChatMessage;
+  sessionId?: string | null;
   onRetry: () => void;
   onSeek?: (seconds: number) => void;
   onSaveNote?: (content: string) => void;
@@ -337,6 +341,7 @@ function MessageRow({
   const reasoning = msg.parts.filter((p) => p.type === 'reasoning').map((p) => p.text || '').join('');
   const tools = msg.parts.filter((p) => p.type === 'tool').map((p) => p.tool);
   const citations = msg.parts.filter((p) => p.type === 'citation').map((p) => p.citation);
+  const quizzes = msg.parts.filter((p) => p.type === 'quiz' && p.quiz).map((p) => p.quiz!);
 
   if (msg.role === 'user') {
     return (
@@ -354,6 +359,10 @@ function MessageRow({
     <div className="space-y-2">
       {tools.map((t, i) => (
         <ToolCard key={i} tool={t} />
+      ))}
+
+      {quizzes.map((q, i) => (
+        <QuizCard key={i} quiz={q} sessionId={sessionId} onSeek={onSeek} />
       ))}
 
       {reasoning && (

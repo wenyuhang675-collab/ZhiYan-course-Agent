@@ -233,6 +233,36 @@ public class ZhiyanAiController {
                 .body(stream);
     }
 
+    // ---------------------------------------------------------------- 练习（判分）
+
+    /**
+     * 提交作答，由知识服务判分并回写学习画像（薄弱点 / 最近练习）。
+     *
+     * <p>Java 侧只做转发：判分规则、简答题的模型评审、画像写入都在 Python 侧。
+     */
+    @PostMapping("/quiz/submit")
+    public ResponseEntity<?> submitQuiz(@RequestBody Map<String, Object> body,
+                                        jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.post("/api/quiz/submit", body, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            log.warn("练习判分失败: {}", e.getMessage());
+            return ResponseEntity.status(502).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** 练习统计（各章节正确率）。 */
+    @GetMapping("/quiz/stats")
+    public ResponseEntity<?> quizStats(jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(objectMapper.convertValue(
+                    zhiyan.get("/api/quiz/stats", null, currentUserId(request)), Map.class));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("attempts", 0, "avg_score", 0.0, "by_chapter", java.util.List.of()));
+        }
+    }
+
     // ---------------------------------------------------------------- 会话（持久记忆）
 
     /** 列出当前用户的会话（Python 侧已按 X-User-Id 隔离）。 */

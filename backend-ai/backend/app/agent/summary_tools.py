@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 
 from langchain_core.tools import tool
@@ -15,7 +16,7 @@ from ..memory import store as db
 from ..notes import store as notes
 from ..video import index as node_index
 from ..video import store as nodes
-from .tools import CITATION_MARKER
+from .tools import CITATION_MARKER, QUIZ_MARKER, _extract_json, _normalize_quiz
 
 
 def _current_user() -> str:
@@ -134,11 +135,121 @@ def get_course_outline(course_id: str) -> str:
     return "\n".join(lines)
 
 
+QUIZ_PROMPT_CROSS = """你是课程助教。请严格基于下列课程资料出 {count} 道{difficulty}练习题。
+
+课程资料：
+{context}
+
+要求：
+1. 题目必须完全来自资料内容，不要引入资料之外的知识。
+2. 题型混合：至少 2 道单选（options 为 A/B/C/D 四项），其余可为「简答」（options 为空数组）。
+3. 每题给出参考答案、解析，以及对应的资料引用编号（reference 为资料里的 [n] 编号）。
+
+只输出 JSON，不要任何解释性文字或 Markdown 代码块标记。格式：
+{{
+  "chapter": "{chapter}",
+  "difficulty": "{difficulty}",
+  "questions": [
+    {{
+      "id": "q1",
+      "type": "single",
+      "stem": "题干",
+      "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
+      "answer": "A",
+      "explanation": "解析",
+      "reference": [1]
+    }},
+    {{
+      "id": "q2",
+      "type": "short",
+      "stem": "简答题干",
+      "options": [],
+      "answer": "参考答案要点",
+      "explanation": "解析",
+      "reference": [2]
+    }}
+  ]
+}}"""
+
+
+@tool
+async def generate_quiz(
+    topic: str = "", count: int = 3, difficulty: str = "中等", course_id: str = ""
+) -> str:
+    """生成练习题（选择题 + 简答题），以交互卡片展示给学生作答。
+
+    学生想练习、想自测、说「给我出几道题」时使用。
+
+    Args:
+        topic: 出题主题关键词，例如「死锁」「检索优化」；留空则从课程整体出题。
+        count: 题目数量，默认 3。
+        difficulty: 难度，可选「简单」「中等」「困难」。
+        course_id: 限定某门课出题（课程 id）；留空则跨课程检索。
+    """
+    from .llm import get_chat_model
+
+    # 检索范围：指定课程则限定该课，否则跨全部课程
+    scope = course_id.strip() if course_id and course_id.strip() else None
+    query = topic.strip() or "核心知识点"
+    hits = await asyncio.to_thread(node_index.search, query, scope, 5)
+    if not hits:
+        return "（没有找到可用于出题的课程内容，换个主题试试）"
+
+    context = "\n\n".join(
+        f"[{i}] {h.get('course_title') or h['course_id']} · {h['title']}"
+        f"（{_fmt_time(h['start'])}–{_fmt_time(h['end'])}）\n"
+        f"{h.get('summary') or h.get('snippet', '')}"
+        for i, h in enumerate(hits, start=1)
+    )
+    citations = [
+        {
+            "idx": i,
+            "course_id": h["course_id"],
+            "course_title": h.get("course_title") or h["course_id"],
+            "node_index": h["node_index"],
+            "title": h["title"],
+            "start": h["start"],
+            "end": h["end"],
+            "snippet": (h.get("summary") or h.get("snippet", ""))[:160],
+        }
+        for i, h in enumerate(hits, start=1)
+    ]
+
+    llm = get_chat_model(temperature=0.4, streaming=False)
+    resp = await llm.ainvoke(
+        QUIZ_PROMPT_CROSS.format(
+            chapter=topic.strip() or "全课程",
+            count=count,
+            difficulty=difficulty,
+            context=context,
+        )
+    )
+    text = resp.content if isinstance(resp.content, str) else str(resp.content)
+    data = _extract_json(text)
+    if not data or not data.get("questions"):
+        # 结构化失败时退回纯文本，至少让题目内容可见
+        return text
+
+    quiz = _normalize_quiz(data, topic.strip() or "全课程", difficulty)
+    if not quiz["questions"]:
+        return "（题目结构化失败，换个主题再试）"
+    quiz["citations"] = citations
+    quiz["topic"] = topic.strip()
+    # 只把「给模型看的引导语」留在正文，题目数据走 QUIZ_MARKER 交给前端渲染卡片
+    return (
+        f"已生成 {len(quiz['questions'])} 道练习题，卡片已展示给学生。"
+        "请用一两句话引导他作答，不要重复题目内容。"
+        + QUIZ_MARKER
+        + json.dumps(quiz, ensure_ascii=False)
+    )
+
+
 SUMMARY_TOOLS = [
     list_all_courses,
     search_all_courses,
     search_my_notes,
     get_my_profile,
     get_course_outline,
+    generate_quiz,
 ]
 SUMMARY_TOOL_REGISTRY = {t.name: t for t in SUMMARY_TOOLS}

@@ -17,7 +17,7 @@ from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
 from ..agent.summary_graph import SUMMARY_TOOL_REGISTRY
-from ..agent.tools import normalize_tool_name
+from ..agent.tools import normalize_tool_name, split_quiz
 from ..config import COURSE_ID, MAX_HISTORY_MESSAGES
 from ..memory import store as db
 from ..video import index as node_index
@@ -174,7 +174,13 @@ async def chat_stream(
                         (time.perf_counter() - tool_start.get(tool_id, time.perf_counter())) * 1000
                     )
                     preview = str(getattr(data.get("output"), "content", data.get("output")))
-                    if "<<CIT>>" in preview:
+                    if "<<QUIZ>>" in preview:
+                        # 出题：题目数据交给前端渲染卡片，给模型的正文只留引导语
+                        body_text, quiz_payload = split_quiz(preview)
+                        preview = body_text
+                        if quiz_payload:
+                            yield _sse("quiz", quiz_payload)
+                    elif "<<CIT>>" in preview:
                         body_text, _, payload_json = preview.partition("<<CIT>>")
                         preview = body_text
                         try:

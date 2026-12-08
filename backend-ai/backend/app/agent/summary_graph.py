@@ -17,7 +17,7 @@ from .llm import get_chat_model
 from .prompts import SUMMARY_PROMPT
 from .summary_agent import build_summary_prompt
 from .summary_tools import SUMMARY_TOOL_REGISTRY, SUMMARY_TOOLS
-from .tools import normalize_tool_name, split_citations
+from .tools import normalize_tool_name, split_citations, split_quiz
 
 
 class SummaryState(TypedDict, total=False):
@@ -114,6 +114,10 @@ async def summary_tools_node(state: SummaryState) -> dict:
                     c = dict(c)
                     c["idx"] = len(citations) + 1
                     citations.append(c)
+            # 出题工具的题目数据走 <<QUIZ>> 标记，必须从给模型的正文里剥掉，
+            # 否则整份 JSON 会灌进上下文（既费 token 又干扰模型）。
+            if "<<QUIZ>>" in body:
+                body, _quiz = split_quiz(body)
         except Exception as exc:  # noqa: BLE001
             body = f"工具执行失败：{type(exc).__name__}: {exc}"
         outputs.append(ToolMessage(content=body, tool_call_id=tool_call_id, name=name))

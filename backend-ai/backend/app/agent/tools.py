@@ -141,6 +141,19 @@ def _extract_json(text: str) -> dict | None:
     return None
 
 
+def _strip_option_prefix(text: str) -> tuple[str, str]:
+    """剥掉选项文本里的 'A. ' / 'B、' 这类字母前缀。
+
+    返回 (剥后的文本, 原前缀字母)。
+    前端会自己渲染 A/B/C/D 标记，所以后端只留纯文本，
+    否则会出现「A  A. 某个选项」的重复显示。
+    """
+    s = str(text).strip()
+    if len(s) >= 2 and s[0].upper() in "ABCDEFGH" and s[1] in ".、)）:： ":
+        return s[2:].strip(), s[0].upper()
+    return s, ""
+
+
 def _normalize_quiz(data: dict, chapter: str, difficulty: str) -> dict:
     """规范化题目结构，容错模型输出的字段缺失。"""
     questions = []
@@ -151,18 +164,21 @@ def _normalize_quiz(data: dict, chapter: str, difficulty: str) -> dict:
         stem = str(q.get("stem") or q.get("question") or "").strip()
         if not stem:
             continue
-        options = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
+        raw_options = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
         answer = str(q.get("answer") or "").strip()
-        qtype = "single" if options else "short"
+        qtype = "single" if raw_options else "short"
         # 单选答案统一成 A/B/C/D 字母
         if qtype == "single":
             if answer[:1].upper() in letters:
                 answer = answer[:1].upper()
             else:
-                for idx, opt in enumerate(options):
+                # 答案可能是完整选项文本：按内容匹配
+                for idx, opt in enumerate(raw_options):
                     if answer and answer in opt:
                         answer = letters[idx]
                         break
+        # 剥掉选项里的字母前缀（前端统一渲染 A/B/C/D）
+        options = [_strip_option_prefix(o)[0] for o in raw_options]
         refs = q.get("reference")
         if isinstance(refs, int):
             refs = [refs]
@@ -320,3 +336,19 @@ def split_citations(raw: str) -> tuple[str, list[dict]]:
     except json.JSONDecodeError:
         citations = []
     return body, citations
+
+
+def split_quiz(raw: str) -> tuple[str, dict | None]:
+    """把工具输出拆成「给模型看的正文」和「给前端看的题目数据」。
+
+    与 split_citations 分开处理：引用和题目是两种不同的载荷，
+    混在一个 marker 里会让前端无法分别渲染。
+    """
+    if QUIZ_MARKER not in raw:
+        return raw, None
+    body, _, payload = raw.partition(QUIZ_MARKER)
+    try:
+        quiz = json.loads(payload)
+    except json.JSONDecodeError:
+        quiz = None
+    return body, quiz
