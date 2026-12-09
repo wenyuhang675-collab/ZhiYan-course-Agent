@@ -1,0 +1,31 @@
+{
+  "output": {
+    "filePath": "repomix-output.md",
+    "style": "markdown",
+    "showLineNumbers": true,
+    "patterns": [
+      { "pattern": "docs/**", "directoryStructureOnly": true },
+      { "pattern": "backend-ai/backend/scripts/**", "directoryStructureOnly": true },
+      { "pattern": "backend-ai/backend/eval_out/**", "directoryStructureOnly": true },
+      { "pattern": "backend-java/db/**", "directoryStructureOnly": true },
+      { "pattern": "backend-java/tests/**", "directoryStructureOnly": true }
+    ]
+  },
+  "ignore": {
+    "customPatterns": [
+      "**/.venv/**",
+      "**/node_modules/**",
+      "**/target/**",
+      "**/dist/**",
+      "**/__pycache__/**",
+      "**/data/models/**",
+      "**/data/uploads/**",
+      "**/data/assets/**",
+      "**/data/chroma/**",
+      "**/data/index/**",
+      "**/videos/**",
+      "**/demo_shots/**",
+      "repomix-output.md"
+    ]
+  }
+}

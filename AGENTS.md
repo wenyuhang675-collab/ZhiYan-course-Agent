@@ -77,15 +77,17 @@ Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 
 **判据**：快照生成后只要有任何源码文件被改动，它就过期了；「代码改完但快照没更新」等同留下一份错误地图。
 
-生成命令（仓库根，覆盖 `repomix-output.md`）：
+生成命令（仓库根，读取 `repomix.config.json`，覆盖 `repomix-output.md`）：
 
 ```bash
 npx repomix
 ```
 
-`.gitignore` 已排除 `.venv/`、`node_modules/`、`target/`、`data/models/` 等大目录，默认行为是安全的。
-大小仅供估算：最近一次生成 219 文件 / 26735 行 / 1071 KB（2026-12-08 14:17）。
-- 不含正文：`docs/`（仅目录结构）、`eval_out/`、`db/`、`scripts/`、`tests/`
+**不要**手改 `repomix-output.md`，也不要传 `-o` / `--style` 覆盖配置 —— 目标是每次产出同一种文件。
+`repomix.config.json` 已固化：输出 `.md`、带行号、大目录（`.venv` `node_modules` `target` `data/models` 等）排除、
+`docs/` `scripts/` `eval_out/` `db/` `tests/` 只留目录结构（省 token，正文去读真实文件）。
+
+大小仅供估算：最近一次生成 222 文件 / 31406 行 / 1256 KB（2026-12-09 09:56）。
 - 已列入 `.gitignore`，不进版本库
 
 
