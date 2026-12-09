@@ -68,11 +68,25 @@ Zhiyan-Agent/                        ← 仓库根，单一 monorepo
 
 **禁止**：把 `repomix-output.md` 当唯一事实源写代码 —— 它是**快照**，生成之后的任何改动都不会体现在里面。
 
-**判据**：还不知道「要改哪个文件」时查快照；一旦知道文件路径，就切回真实文件操作。
+**必须**：改过业务代码后重新生成快照，否则下一个 agent 会照着旧代码定位。
 
-当前快照：219 文件 / 26735 行 / 1071 KB，生成于 2026-12-08 14:17。
+| 改动范围 | 是否重生成 |
+|---|---|
+| `backend-ai/` `backend-java/` `frontend/` `admin/` 的源码 | **必须**，提交前生成 |
+| 只改 `docs/`、`AGENTS.md`、`README.md`、配置文件 | 不需要 |
+
+**判据**：快照生成后只要有任何源码文件被改动，它就过期了；「代码改完但快照没更新」等同留下一份错误地图。
+
+生成命令（仓库根，覆盖 `repomix-output.md`）：
+
+```bash
+npx repomix
+```
+
+`.gitignore` 已排除 `.venv/`、`node_modules/`、`target/`、`data/models/` 等大目录，默认行为是安全的。
+大小仅供估算：最近一次生成 219 文件 / 26735 行 / 1071 KB（2026-12-08 14:17）。
 - 不含正文：`docs/`（仅目录结构）、`eval_out/`、`db/`、`scripts/`、`tests/`
-- 已列入 `.gitignore`，不进版本库；代码大改后用 `npx repomix` 重新生成覆盖
+- 已列入 `.gitignore`，不进版本库
 
 
 ---
@@ -268,6 +282,10 @@ cd backend-java/backend && mvn -q compile -DskipTests
 # 5. 前端类型检查（两个工程都要）
 cd frontend && npx tsc --noEmit
 cd ../admin && npx tsc --noEmit
+
+# 6. 改过业务代码 → 重新生成代码检索快照（见「一、代码检索优先级」）
+#    只改 docs/ AGENTS.md README.md 可跳过
+npx repomix
 ```
 
 **全绿才允许提交。**
@@ -730,4 +748,4 @@ CREATE INDEX idx_courses_owner  ON courses(owner_id);
 | 日期 | 变更 |
 |---|---|
 | 2026-12-03 | 建立 monorepo；确立十二条约束；多模态解析替代本地管线 |
-| 2026-12-09 | 新增「代码检索优先级」：定位代码先查 `repomix-output.md` 快照，改代码前必须核对真实文件 |
+| 2026-12-09 | 新增「代码检索优先级」：定位代码先查 `repomix-output.md`；改业务代码后必须重新生成快照（列入提交前自检第 6 步） |
